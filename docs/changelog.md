@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.25
+
+**Access lists** ([#48](https://github.com/jaba0x/SwitchDesk/issues/48), asked for by [@glepping](https://github.com/glepping)), read from the running configs SwitchDesk already collects, on AOS-S and AOS-CX:
+
+- **ACLs tab** on each switch: every list with its rules, where it's applied, and a search by address.
+- **Findings:** rules that never match because an earlier rule catches them first, rules that aren't needed, rules that don't fit the VLAN they're applied to, lists that only deny, lists applied but missing from the config, and lists that aren't applied anywhere.
+- **ACLs page** for the whole network, which also flags a list that has different rules on different switches.
+- **Can it get through?** follows one connection through the ACLs in both directions and shows the rule that decides at each step.
+- The map's card for a switch lists the ACLs it applies.
+
+From [@jasonmtravis](https://github.com/jasonmtravis) in [#49](https://github.com/jaba0x/SwitchDesk/issues/49):
+
+- **Settings → Safety:** switches to turn off changes to switches, changes to several switches at once, and firmware updates. With changes off, SwitchDesk only reads and the sidebar says **Read only**.
+- **Fewer doubles on the map:** a device that LLDP and CDP name differently, or that several switches see, is drawn once.
+- **Map layouts:** a tree from the top down or left to right, and a circle.
+- **Save the map** as a PNG picture or a PDF, with the port numbers on every link.
+- **Export the switch list** as a CSV file for Excel or an inventory system.
+
 ## 1.0.24
 
 - **Fixed: firmware upload over HTTPS failed on AOS-CX 10.16** with `HTTP 400: Bad Request` ([#46](https://github.com/jaba0x/SwitchDesk/issues/46), reported by [@pkmasters](https://github.com/pkmasters)). The upload now tells the switch its size up front (a `Content-Length`, like a browser or curl) instead of streaming it in chunks. If the switch still answers 400, SwitchDesk tries the older REST API versions the switch offers before falling back to TFTP.

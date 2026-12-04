@@ -40,6 +40,16 @@ Shared username and password sets. Add as many as you need and pick one per swit
 Off, copy only, or install inside a maintenance window. See [Firmware updates](firmware.md#automatic-updates).
 | Wait between reboots (seconds) | 0 | How long a firmware update waits after a switch is back before the next switch reboots, so spanning tree can settle. See [Firmware updates](firmware.md#update-switches). |
 
+## Safety
+
+Three switches for what SwitchDesk may change, handy on a computer that should only watch the network. Reading switches, the console, the map and every check keep working either way.
+
+| Switch | When it's off |
+|---|---|
+| Changes to switches | SwitchDesk only reads: no VLAN, port name, port access or firmware changes, and no saving the config. The sidebar shows **Read only**. |
+| Changes to several switches at once | A VLAN can't be changed on many switches from the VLANs page, and firmware is updated one switch at a time. Changes to one switch still work. |
+| Firmware updates | No updates, by hand or automatic, and so no firmware reboots. |
+
 ## App password
 
 Optional, and off unless you turn it on. Useful when other people can use the same computer account, or the data folder sits on a shared or synced drive.

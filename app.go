@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/jaba0x/switchdesk/internal/aruba"
 	"github.com/jaba0x/switchdesk/internal/core"
+	"github.com/jaba0x/switchdesk/internal/pdfimg"
 	"github.com/jaba0x/switchdesk/internal/store"
 )
 
@@ -451,3 +453,39 @@ func (a *App) OpenURL(u string) {
 }
 
 func (a *App) VLANOverview() []core.SwitchVLANs { return a.mgr.VLANOverview() }
+
+// ---- ACLs (issue #48) ----
+
+// NetworkACLs lists the ACLs of the switches in ids, or of all of them.
+func (a *App) NetworkACLs(ids []string) core.NetworkACLs { return a.mgr.NetworkACLs(ids) }
+
+// CheckReach says whether one address can reach another through the ACLs.
+func (a *App) CheckReach(q core.ReachQuery) (core.ReachResult, error) { return a.mgr.CheckReach(q) }
+
+// ---- exports (issue #49) ----
+
+// ExportMap saves the network map, drawn by the page as a PNG or JPEG data
+// URL, as a .png file or a one-page .pdf of ptW × ptH points.
+func (a *App) ExportMap(defaultName, format, dataURL string, ptW, ptH float64) (string, error) {
+	i := strings.Index(dataURL, ";base64,")
+	if i < 0 {
+		return "", errors.New("no picture to save")
+	}
+	raw, err := base64.StdEncoding.DecodeString(dataURL[i+len(";base64,"):])
+	if err != nil {
+		return "", err
+	}
+	if format == "pdf" {
+		if raw, err = pdfimg.FromJPEG(raw, ptW, ptH); err != nil {
+			return "", err
+		}
+	}
+	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{DefaultFilename: defaultName, Title: "Save"})
+	if err != nil {
+		return "", err
+	}
+	if path == "" {
+		return "", errors.New("cancelled")
+	}
+	return path, os.WriteFile(path, raw, 0o644)
+}

@@ -129,6 +129,12 @@ type Settings struct {
 	// BulkOpenAsk: opening Web or SSH for more switches than this asks first
 	// (issue #39). 0 means the default of 10, -1 never asks.
 	BulkOpenAsk int `json:"bulkOpenAsk"`
+	// Safety switches (issue #49). ReadOnly stops every change SwitchDesk
+	// would send to a switch. NoBulkChanges stops changes sent to several
+	// switches at once. NoFirmware stops firmware updates and their reboots.
+	ReadOnly      bool `json:"readOnly"`
+	NoBulkChanges bool `json:"noBulkChanges"`
+	NoFirmware    bool `json:"noFirmware"`
 }
 
 func DefaultSettings() Settings {

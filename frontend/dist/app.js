@@ -42,6 +42,7 @@ const ICON = {
   lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   pin: '<svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></svg>',
   edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>',
+  shield: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
   copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
 };
 
@@ -335,11 +336,12 @@ function renderSide() {
     ${item("switches", "list", "Switches")}
     ${item("map", "map", "Network map")}
     ${item("vlans", "vlan", "VLANs")}
+    ${item("acls", "shield", "ACLs")}
     ${item("ports", "port", "Ports")}
     ${item("clients", "client", "Clients")}
     ${item("firmware", "chip", "Firmware", fwCount ? `<span class="count info">${fwCount}</span>` : "")}
     ${item("settings", "gear", "Settings")}
-    <div class="side-foot">${sd ? `${sd.online} of ${sd.total} online` : ""}${sd?.collecting ? `<br>Collecting from ${plural(sd.collecting, "switch").replace("switchs", "switches")}` : ""}
+    <div class="side-foot">${S.settings?.readOnly ? `<a class="rochip" data-go="#/settings" title="Changes to switches are turned off in Settings, under Safety">${ICON.lock}<span>Read only</span></a>` : ""}${sd ? `${sd.online} of ${sd.total} online` : ""}${sd?.collecting ? `<br>Collecting from ${plural(sd.collecting, "switch").replace("switchs", "switches")}` : ""}
       <a class="credit" onclick="openURL('https://clihero.com')" title="clihero.com">
         <img src="clihero-logo-white.png" alt="clihero.com">
         <span>Built by Jaba Macharashvili</span></a></div>`;
@@ -397,6 +399,7 @@ async function showRoute() {
   } else if (page === "switches") renderSwitches();
   else if (page === "map") renderMap();
   else if (page === "vlans") await renderVLANs();
+  else if (page === "acls") await renderACLs();
   else if (page === "ports") renderAllPorts();
   else if (page === "clients") await renderClients();
   else if (page === "firmware") renderFirmware();
@@ -405,7 +408,7 @@ async function showRoute() {
   if (S.restore === location.hash) main.scrollTop = S.scrollMem[location.hash] || 0;
   S.restore = null;
 }
-const BACK_TO = { dashboard: "Dashboard", switches: "Switches", map: "Network map", vlans: "VLANs", ports: "Ports", clients: "Clients", firmware: "Firmware" };
+const BACK_TO = { dashboard: "Dashboard", switches: "Switches", map: "Network map", vlans: "VLANs", acls: "ACLs", ports: "Ports", clients: "Clients", firmware: "Firmware" };
 function goBack() {
   const to = S.from && S.from.replace(/^#\/?/, "").split("/")[0] in BACK_TO ? S.from : "#/switches";
   S.restore = to;
@@ -709,6 +712,24 @@ function openColumns(btn) {
   setTimeout(() => document.addEventListener("click", function off(e) { if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener("click", off); } }), 0);
 }
 
+// The inventory as CSV (#49): the selected switches, or the ones the list shows.
+async function exportInventory() {
+  const d = siteDash();
+  let rows = d.switches.filter((v) => switchMatches(v, S.query));
+  if (S.sel.size) rows = d.switches.filter((v) => S.sel.has(v.id));
+  const cell = (x) => { const s = String(x ?? ""); return /[",\n\r;]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? "'" : "") + s.replace(/"/g, '""')}"` : s; };
+  const head = ["Name", "Hostname", "Address", "Site", "Tags", "Family", "Model", "Serial number", "Software", "Boot ROM", "Uptime", "Status", "Ports up", "Ports", "VLANs", "Problems", "Last read"];
+  const lines = rows.map((v) => { const s = v.summary || {};
+    return [v.name, s.hostname, v.host, v.site, (v.tags || []).join(" "), s.family, s.model, s.serial, s.software, s.bootRom, s.uptime,
+      v.disabled ? "disabled" : !v.status.checked ? "unknown" : v.status.online ? "online" : "offline", s.portsUp, s.portsTotal, s.vlans, (v.issues || []).length,
+      s.collectedAt && !s.collectedAt.startsWith("0001") ? new Date(s.collectedAt).toISOString().replace("T", " ").slice(0, 19) : ""].map(cell).join(","); });
+  const name = `SwitchDesk inventory${S.site ? " " + siteLabel() : ""} ${new Date().toISOString().slice(0, 10)}.csv`.replace(/[^\w. -]/g, "_");
+  try {
+    const p = await call("ExportText", name, "\ufeff" + [head.join(","), ...lines].join("\r\n") + "\r\n");
+    toast(`Saved ${plural(rows.length, "switch").replace("switchs", "switches")} to ${p}`);
+  } catch (e) { if (e.message !== "cancelled") toast(e.message, true); }
+}
+
 S.sel = new Set();
 const switchesWord = (n) => `${n} switch${n === 1 ? "" : "es"}`;
 
@@ -769,6 +790,7 @@ function renderSwitches(soft) {
     <div class="head"><h1>Switches</h1>${siteSub()}<span class="sub" id="swcount">${counts}</span><span class="grow"></span>
       <span class="searchbox">${ICON.search}<input type="search" id="swsearch" placeholder="Search switches  /" value="${esc(S.query)}" oninput="S.query=this.value;renderSwitches(true)" title="Name, address, site, tag, model or software. Also: online, offline, disabled, problem"></span>
       <button class="btn" title="Choose columns" onclick="event.stopPropagation();openColumns(this)">${ICON.cols}Columns</button>
+      <button class="btn" title="Save the switches shown, or the selected ones, as a CSV file for Excel or an inventory system" onclick="exportInventory()">Export</button>
       <button class="btn" onclick="openBulkModal()">Add many</button>
       <button class="btn primary" onclick="openSwitchModal()">${ICON.plus}Add switch</button></div>
     <div id="selbar">${bar}</div>
@@ -905,7 +927,7 @@ function detailState(v) {
   return v.status.online ? `<span class="ok">Online</span> <span class="faint">${v.status.latencyMs} ms</span>` : `<span class="bad">Offline since ${new Date(v.status.since).toLocaleString()}</span>`;
 }
 
-const TABS = [["overview", "Overview"], ["stp", "Spanning tree"], ["ports", "Ports"], ["vlans", "VLANs"], ["access", "Port access"], ["neighbors", "Neighbors"], ["config", "Config"], ["logs", "Logs"], ["console", "Console"], ["raw", "Raw output"]];
+const TABS = [["overview", "Overview"], ["stp", "Spanning tree"], ["ports", "Ports"], ["vlans", "VLANs"], ["access", "Port access"], ["acls", "ACLs"], ["neighbors", "Neighbors"], ["config", "Config"], ["logs", "Logs"], ["console", "Console"], ["raw", "Raw output"]];
 // Instant On cloud switches: only what the portal provides
 const CLOUD_TABS = ["overview", "ports", "neighbors"];
 // Instant On in local management: everything the web interface reports
@@ -915,7 +937,7 @@ const tabsFor = (d) => (d.cloud ? TABS.filter(([k]) => CLOUD_TABS.includes(k)) :
 function renderDetail(soft) {
   const d = S.detail, snap = d.snapshot, s = d.summary;
   const name = d.name || s?.hostname || d.host;
-  const counts = { vlans: snap?.vlans?.length, access: snap?.portAccess?.ports?.length, neighbors: snap?.neighbors?.length, ports: snap?.ports?.length };
+  const counts = { vlans: snap?.vlans?.length, access: snap?.portAccess?.ports?.length, neighbors: snap?.neighbors?.length, ports: snap?.ports?.length, acls: d.acls?.acls?.filter((a) => a.kind === "ip" || a.kind === "standard").length };
   if ((d.cloud && !CLOUD_TABS.includes(S.tab)) || (d.web && !WEB_TABS.includes(S.tab))) S.tab = "overview";
   const body = snap ? tabBody(S.tab, d, snap) : noDataYet(d);
   const tabs = tabsFor(d).map(([k, l]) => `<button class="tab${S.tab === k ? " on" : ""}" data-go="#/switch/${d.id}/${k}">${l}${counts[k] ? `<span class="n">${counts[k]}</span>` : ""}</button>`).join("");
@@ -999,6 +1021,7 @@ function tabBody(tab, d, snap) {
     case "ports": return tabPorts(snap);
     case "vlans": return tabVLANs(d, snap);
     case "access": return tabAccess(d, snap);
+    case "acls": return tabACLs(d);
     case "neighbors": return tabNeighbors(snap);
     case "config": return tabConfig(d, snap);
     case "logs": return tabLogs(snap);
@@ -2327,6 +2350,9 @@ function renderMap() {
     <div class="maptools"><h1>Network map</h1>${siteSub(false)}
       <button class="btn small" onclick="SDMap.fit()">Fit to window</button>
       <button class="btn small" onclick="SDMap.relayout()">Arrange again</button>
+      <select class="small" title="Lay the map out another way. Moved devices stay where you put them until you arrange again." onchange="if(this.value)SDMap.arrange(this.value);this.value=''">
+        <option value="">Layout…</option><option value="tree">Tree, top down</option><option value="lr">Tree, left to right</option><option value="circle">Circle</option><option value="spread">Spread out</option></select>
+      <button class="btn small" onclick="event.stopPropagation();mapExportMenu(this)">Save as…</button>
       <label class="check btn small"><input type="checkbox" ${S.showEndpoints ? "checked" : ""} onchange="S.showEndpoints=this.checked;SDMap.reload()"> Phones and hosts</label>
       <span id="maphidden">${mapHiddenBtn()}</span>
       <span style="flex:1"></span><span class="faint" id="mapstat" style="font-size:13px"></span></div>
@@ -2343,6 +2369,24 @@ function renderMap() {
     select: showMapCard,
     status: (t) => { const el = $("#mapstat"); if (el) el.textContent = t; },
   });
+}
+
+// The map as a picture or a PDF page (#49).
+function mapExportMenu(btn) {
+  const m = popMenu(btn, `<div class="menuitem" data-fmt="png"><span>PNG picture</span></div><div class="menuitem" data-fmt="pdf"><span>PDF document</span></div>
+    <div class="faint" style="font-size:12px;padding:6px 8px 2px;max-width:240px">The whole map with its port numbers, as it's laid out now.</div>`);
+  m.addEventListener("click", (e) => { const f = e.target.closest("[data-fmt]"); if (f) { m.remove(); mapExport(f.dataset.fmt); } });
+}
+async function mapExport(fmt) {
+  const img = SDMap.exportImage(fmt);
+  if (!img) { toast("The map is empty", true); return; }
+  // a PDF page as big as the map at screen size, kept under the 200 inch PDF limit
+  const pt = Math.min(0.75, 14000 / Math.max(img.w, img.h) * img.k) / img.k;
+  const name = `SwitchDesk map${S.site ? " " + siteLabel() : ""} ${new Date().toISOString().slice(0, 10)}.${fmt}`.replace(/[^\w. -]/g, "_");
+  try {
+    const p = await call("ExportMap", name, fmt, img.url, img.w * pt, img.h * pt);
+    toast("Saved to " + p);
+  } catch (e) { if (e.message !== "cancelled") toast(e.message, true); }
 }
 
 // Devices hidden from the map (#33), by id, with the label to list them by.
@@ -2440,8 +2484,10 @@ function showMapCard(n, topo) {
   c.innerHTML = `<h3>${esc(n.label)}</h3><div class="muted" style="font-size:13px;margin-bottom:10px">${n.managed ? (n.online ? `<span class="ok">Online</span>` : `<span class="bad">Offline</span>`) + " " : ""}<span class="mono">${esc(n.host)}</span>${n.model ? "<br>" + esc(n.model) : ""}${n.stpRoot ? "<br>Spanning-tree root" : ""}</div>
     ${links.length ? `<table style="font-size:13px"><thead><tr><th style="padding:4px 6px">Port</th><th style="padding:4px 6px">To</th><th style="padding:4px 6px">Port</th></tr></thead><tbody>${links.join("").replaceAll("<td", '<td style="padding:4px 6px"')}</tbody></table>` : ""}
     ${n.managed ? "" : `<div class="faint" style="font-size:12.5px;margin-top:10px">Seen by LLDP/CDP, not in your inventory.</div>`}
+    ${n.managed ? `<div id="mapacl"></div>` : ""}
     <div style="margin-top:12px;display:flex;gap:8px">${n.managed ? `<button class="btn small primary" data-go="#/switch/${n.id}">Open switch</button>` : ""}<button class="btn small" id="maphide" title="Leave this device off the map. Hidden devices can be shown again from the Hidden button.">Hide from map</button></div>`;
   $("#maphide", c).onclick = () => hideOnMap(n.id, n.label, true);
+  if (n.managed) mapACLs(n, $("#mapacl", c));
 }
 
 // ---------- VLAN matrix ----------
@@ -2836,7 +2882,7 @@ function netVLANReview(id, items) {
       const st = $(`#nvst${i}`, m);
       st.innerHTML = `<span class="faint">sending…</span>`;
       try {
-        const r = await call("ApplyVLAN", p.s.id, p.ch);
+        const r = await call("ApplyVLAN", p.s.id, { ...p.ch, network: items.length > 1 });
         $(`#nvtx${i}`, m).textContent = r.transcript.join("\n");
         st.innerHTML = r.ok ? `<span class="sev okchip">done</span>` : `<span class="sev critical" title="${esc(r.error)}">failed</span>`;
         if (!r.ok) $(`#nvtx${i}`, m).insertAdjacentHTML("afterend", `<div class="msg err">${esc(r.error)}</div>`);
@@ -2919,6 +2965,7 @@ async function renderSettings() {
         <div class="row" style="max-width:360px;margin-top:4px"><label class="f"><span>Wait between reboots (seconds)</span><input type="number" id="rp" min="0" max="3600" value="${+set.rebootPause || 0}"></label><span></span></div>
         <p class="faint" style="font-size:12.5px;margin:0 0 14px">When several switches are updated with a reboot, those furthest from the core go first, one at a time. After a switch is back, SwitchDesk waits this long before the next one restarts, so spanning tree can settle. If a switch doesn't come back properly, the reboots still waiting stop.</p></div>
       <button class="btn primary" onclick="saveSettings()">Save settings</button></div></section>
+    <section class="panel" style="margin-top:18px"><h2>Safety</h2><div class="body" id="safety">${safetyHTML(set)}</div></section>
     <section class="panel" style="margin-top:18px"><h2>App password<span class="grow"></span>${lk.enabled ? `<span class="okchip sev" style="font-weight:400">On</span>` : `<span class="faint" style="font-weight:400;font-size:13px">Off</span>`}</h2><div class="body">
       <p class="muted" style="font-size:13px;margin:0 0 12px">Optional. With a password, SwitchDesk asks for it when it starts, and the saved switch passwords can't be read without it, not even from the data folder. Without one, anyone who can use this computer account can open SwitchDesk.</p>
       ${lk.enabled ? `<div class="row" style="align-items:flex-end;max-width:560px"><label class="f"><span>Lock the window after</span><select id="la" onchange="saveLockAfter()">
@@ -2948,6 +2995,24 @@ async function renderSettings() {
         <div style="margin-top:10px;display:flex;gap:10px;align-items:center"><button class="btn small" onclick="checkUpdate(this)">${ICON.refresh}Check for updates</button><span id="updres" class="muted" style="font-size:13px"></span></div></div>
     </div></section></div>`;
   sshClientHint();
+}
+
+// ---------- safety switches (#49) ----------
+function safetyHTML(set) {
+  const row = (key, on, title, text, dis) => `<label class="tglrow${dis ? " dis" : ""}"><input type="checkbox" class="tgl" ${on ? "checked" : ""} ${dis ? "disabled" : ""} onchange="saveSafety('${key}', this.checked)">
+    <span><b>${title}</b><span class="faint">${text}</span></span></label>`;
+  return `<p class="muted" style="font-size:13px;margin:0 0 12px">Choose what SwitchDesk may change, for example on a computer that should only watch the network. Reading switches, the console, the map and the checks keep working either way.</p>
+    ${row("readOnly", !set.readOnly, "Changes to switches", "VLANs, port names, port access, saving the config and firmware. Off: SwitchDesk only reads.")}
+    ${row("noBulkChanges", !set.noBulkChanges, "Changes to several switches at once", "A VLAN changed on many switches from the VLANs page, firmware for several switches. Off: one switch at a time.", set.readOnly)}
+    ${row("noFirmware", !set.noFirmware, "Firmware updates", "Updates started by hand and automatic ones, with their reboots.", set.readOnly)}`;
+}
+async function saveSafety(key, allowed) {
+  try {
+    await call("SaveSettings", { ...S.settings, [key]: !allowed });
+    S.settings = await call("GetSettings");
+    $("#safety").innerHTML = safetyHTML(S.settings);
+    renderSide();
+  } catch (e) { toast(e.message, true); }
 }
 
 // ---------- language ----------

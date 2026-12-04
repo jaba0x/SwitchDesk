@@ -4,6 +4,8 @@
 
 The map is built from what each switch sees over LLDP and CDP. Neighbors are matched to switches in SwitchDesk by chassis MAC first, so a link reported from both ends is drawn once. A matching management address or hostname only counts if the MAC agrees, or if the other switch reports the link back. Branches that reuse the same private subnets therefore don't get links drawn between them.
 
+A device that isn't in SwitchDesk is drawn once too, even when LLDP and CDP name it differently or several switches see it: SwitchDesk matches its MAC, its name without the domain or the serial number CDP adds (`fw01.corp.example(FGT60F...)` is `fw01`), and its address when the names don't disagree. A Cisco phone that calls itself `SEP001122334455` matches its own MAC.
+
 ## Layout
 
 The map starts at the spanning-tree root (marked **STP root**) at the top and places switches in rows by how many hops away they are. If no root is known, the most connected switch goes on top.
@@ -12,6 +14,11 @@ The map starts at the spanning-tree root (marked **STP root**) at the top and pl
 - **Scroll** to zoom, drag the background to pan.
 - **Fit to window** brings everything into view.
 - **Arrange again** forgets saved positions and lays the map out fresh.
+- **Layout…** arranges it another way: a tree from the top down, a tree from left to right, or a circle with the switches on a ring and their devices outside them. **Spread out** is the same as Arrange again. A layout is saved like positions you drag, and you can still move things afterwards.
+
+## Saving the map
+
+**Save as…** saves the whole map as a PNG picture or a one-page PDF, laid out as it is now, with the port numbers on every link. Hidden devices stay hidden, and with a site picked only that site is saved.
 
 ## Reading it
 

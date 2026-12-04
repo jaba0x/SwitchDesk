@@ -140,6 +140,11 @@ func (m *Manager) logf(j *Job, format string, a ...any) {
 // the spanning-tree root (or the busiest switch) first, so a switch never
 // reboots while a switch behind it still waits for its turn.
 func (m *Manager) StartUpgrade(ids []string, image string, reboot, auto bool) ([]Job, error) {
+	if !auto {
+		if err := m.mayUpgrade(len(ids)); err != nil {
+			return nil, err
+		}
+	}
 	var out []Job
 	var errs []string
 	batch := ""
@@ -762,7 +767,7 @@ func (m *Manager) autoLoop() {
 
 func (m *Manager) autoTick(now time.Time) {
 	set := m.st.Settings()
-	if set.FirmwareAuto != "stage" && set.FirmwareAuto != "install" {
+	if set.FirmwareAuto != "stage" && set.FirmwareAuto != "install" || set.ReadOnly || set.NoFirmware {
 		return
 	}
 	install := set.FirmwareAuto == "install" && inWindow(now, set.WindowStart, set.WindowEnd)

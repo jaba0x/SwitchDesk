@@ -22,6 +22,8 @@ It runs on macOS and Windows and keeps all data on your own computer.
 
 **Where is this device?** Type a MAC address under Clients and get the switch and port it's plugged into, with the uplinks along the path told apart from the edge port. See [Switches](switches.md#clients).
 
+**Access lists you can read.** Every ACL's rules and where it's applied, rules that never match or aren't needed, and a check that follows one connection through the switches and shows the rule that lets it through or stops it. See [Access lists](acls.md).
+
 **VLANs without the CLI.** Click ports to make them untagged, tagged or off, see the exact commands before anything is sent, and compare VLANs across all switches in one matrix. See [VLANs](vlans.md).
 
 **A network map that draws itself.** Built from LLDP and CDP, laid out top-down from the spanning-tree root, with blocked and down links marked. See [Network map](network-map.md).

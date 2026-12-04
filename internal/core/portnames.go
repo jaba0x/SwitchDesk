@@ -50,6 +50,9 @@ func (m *Manager) PreviewPortNames(id string, ch aruba.PortNameChange) ([]string
 
 // ApplyPortNames sends the change, then re-collects the switch.
 func (m *Manager) ApplyPortNames(id string, ch aruba.PortNameChange) (aruba.ApplyResult, error) {
+	if err := m.mayChange(1); err != nil {
+		return aruba.ApplyResult{}, err
+	}
 	cmds, err := m.portNameCommands(id, ch)
 	if err != nil {
 		return aruba.ApplyResult{}, err
@@ -100,7 +103,7 @@ func (m *Manager) namesApplied(id string, ch aruba.PortNameChange) {
 // open, when Settings → Name ports after their LLDP neighbors is on.
 // It reports whether names were sent.
 func (m *Manager) autoPortNames(ctx context.Context, sess *sshx.Session, sw store.Switch, snap *aruba.Snapshot) bool {
-	if !m.st.Settings().AutoPortNames || snap.Family == aruba.FamilyInstantOn {
+	if !m.st.Settings().AutoPortNames || snap.Family == aruba.FamilyInstantOn || m.mayChange(1) != nil {
 		return false
 	}
 	sugg := aruba.SuggestPortNames(snap, sw.LLDPNames)

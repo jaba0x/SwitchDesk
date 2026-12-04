@@ -16,6 +16,8 @@ Uptime is shown the same short way for every switch, such as `64d 19h`; hover it
 
 **Search** matches name, address, site, tags, model, software, boot ROM and serial, and also states: `online`, `offline`, `disabled`, `problem`. Words combine, so `acc offline` finds offline switches with "acc" in their name. Press ++slash++ to jump to the box.
 
+**Export** saves the switches as a CSV file for Excel or an inventory system: name, hostname, address, site, tags, family, model, serial number, software, boot ROM, uptime, status, ports, VLANs, problems and when each was last read. With switches selected, only those are saved; otherwise the ones the list shows, so a search or a site narrows it.
+
 **Select switches** with the checkboxes (the header one selects everything shown). A bar appears with actions for all of them:
 
 - **Web** and **SSH** open the web interface, or an SSH session, for each of them. More than ten asks first; **Settings → Ask before opening more than** changes that number, and 0 never asks.
@@ -77,6 +79,10 @@ On AOS-S and AOS-CX switches, the **Port access** tab manages who may connect to
 - **Connected clients (AOS-CX):** port, MAC address, user, IP address, login method, status, role and VLAN, read at each collection or with **Refresh**.
 
 Ports that link to another switch or an access point are marked, and you're warned before turning on a login there, since that can cut the link and SwitchDesk's own connection with it. As with VLANs, you see the exact commands before anything is sent. Port access was contributed by [Arne Naessens](https://github.com/ArneNaessens).
+
+### ACLs
+
+The access lists in the switch's config with their rules, where they're applied, and what's worth a look in them. See [Access lists](acls.md).
 
 ### Neighbors
 

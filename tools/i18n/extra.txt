@@ -37,3 +37,21 @@ Added: {0}.
 Removed: {0}.
 Seen {0}.
 {0} (not found)
+VLAN {0} routed in
+VLAN {0} routed out
+VLAN {0} in
+VLAN {0} out
+port {0} in
+port {0} out
+port {0} routed in
+port {0} routed out
+VLAN {0} in (routed)
+VLAN {0} out (routed)
+port {0} in (routed)
+port {0} out (routed)
+{0} lists
+{0} list
+{0} lists on {1} switches
+{0} list on {1} switch
+{0} lists on {1} switch
+{0} list on {1} switches

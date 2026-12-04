@@ -547,3 +547,30 @@ tr.flash > td { animation: rowflash 1.6s ease-out; }
 .dtop.pinned.stuck .idline, .dtop.pinned.stuck .banner { display: none; }
 .ib.pin { opacity: .45; }
 .dtop.pinned .ib.pin { opacity: 1; color: var(--accent); }
+
+/* access lists (#48) */
+.acltable td, .acltable th { padding-top: 6px; padding-bottom: 6px; }
+.aclact { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.aclact.permit { color: var(--up); }
+.aclact.deny { color: #ff9aa2; }
+.reachout { border-top: 1px solid var(--line-soft); padding-top: 14px; margin-top: 4px; }
+.reachverdict { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.reachleg { background: var(--panel-2); border: 1px solid var(--line-soft); border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }
+.reachhead { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 6px; }
+.reachstep { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line-soft); font-size: 13px; }
+.reachstep .sev { text-align: center; align-self: start; }
+
+/* safety switches (#49) */
+.tglrow { display: flex; gap: 12px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--line-soft); cursor: pointer; }
+.tglrow > span { display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; }
+.tglrow > span b { font-weight: 500; }
+.tglrow > span .faint { font-size: 12.5px; }
+.tglrow.dis { opacity: .5; cursor: default; }
+input.tgl { appearance: none; -webkit-appearance: none; flex: none; width: 34px; height: 20px; margin: 1px 0 0; border-radius: 10px; background: var(--line); position: relative; cursor: pointer; transition: background .15s; }
+input.tgl::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #c9d1de; transition: left .15s; }
+input.tgl:checked { background: var(--up); }
+input.tgl:checked::after { left: 17px; background: #fff; }
+input.tgl:disabled { cursor: default; }
+.rochip { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; font-size: 12px; color: #f3c97a; cursor: pointer; }
+.rochip svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; }
+.maptools select { width: auto; flex: none; padding: 4px 26px 4px 9px; font-size: 12.5px; }

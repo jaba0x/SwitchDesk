@@ -20,6 +20,9 @@ type VLANChange struct {
 	// IDs deletes several VLANs in one go (issue #38); ID is ignored then.
 	IDs  []int `json:"ids,omitempty"`
 	Save bool  `json:"save"`
+	// Network is set when the change is part of one sent to several
+	// switches from the VLANs page.
+	Network bool `json:"network,omitempty"`
 }
 
 // deleting lists the VLANs a delete removes.

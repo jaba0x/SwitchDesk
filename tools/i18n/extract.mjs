@@ -15,9 +15,9 @@ import * as acorn from "acorn";
 import * as walk from "acorn-walk";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const jsFiles = ["frontend/dist/app.js", "frontend/dist/firmware.js", "frontend/dist/map.js"];
+const jsFiles = ["frontend/dist/app.js", "frontend/dist/firmware.js", "frontend/dist/map.js", "frontend/dist/acl.js"];
 // problem titles and details, firmware job states, Instant On notes
-const goFiles = ["internal/core/issues.go", "internal/core/upgrade.go", "internal/instanton/snapshot.go", "internal/ionlocal/snapshot.go"];
+const goFiles = ["internal/core/issues.go", "internal/core/upgrade.go", "internal/instanton/snapshot.go", "internal/ionlocal/snapshot.go", "internal/aruba/acl.go", "internal/core/acl.go", "internal/core/safety.go"];
 // text that Go puts together at run time, written here as patterns
 const extraFile = join(dirname(fileURLToPath(import.meta.url)), "extra.txt");
 

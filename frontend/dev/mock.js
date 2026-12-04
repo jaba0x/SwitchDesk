@@ -150,13 +150,47 @@ password manager`;
     neighbors: [{ protocol: "lldp", localPort: "2", sysName: "GXP1625_c0:74:ad:24:1f:36", portId: "c0:74:ad:24:1f:36", portDescr: "eth0", mgmtIp: "192.168.13.121", capabilities: "bridge, telephone", description: "GXP1625 1.0.11.138" }, { protocol: "lldp", localPort: "48", sysName: "SW-DIGOMI-FL2", chassisId: "ec:50:aa:71:87:40", portId: "1/1/3", mgmtIp: "192.168.13.2", capabilities: "bridge, router", description: "Aruba R8N87A PL.10.13.1080" }],
     env: [{ kind: "fan", name: "Fan 1", status: "OK", ok: true }, { kind: "fan", name: "Fan 2", status: "OK", ok: true }, { kind: "psu", name: "Main", status: "OK", ok: true }, { kind: "temp", name: "Sensor", status: "61°C, OK", ok: true }],
     logs: [{ severity: "I", text: "01/28/26 03:05:45 %AAA-I-CONNECT: New http connection for user admin" }, { severity: "W", text: "01/28/26 03:01:53 %LINK-W-Down:  11" }], errors: [] };
-  const detail = (id) => ({ ...views.find((v) => v.id === id), snapshot: id === "acc4" || id === "io3" ? null : id === "io1" ? ioSnap : id === "io2" ? webSnap : snap, backups: [{ name: "20261023-210400.cfg", at: mins(4), size: 2400 }, { name: "20261019-081200.cfg", at: mins(6000), size: 2300 }] });
+  const R = (seq, action, proto, src, dst, extra = {}) => ({ seq, action, proto, src, dst, line: `${seq} ${action} ${proto} ${src} ${dst}`, ...extra });
+  const aclSet = {
+    routing: true,
+    subnets: [{ vlan: 10, name: "SEG_B", cidr: "172.16.10.0/24", ip: "172.16.10.1" }, { vlan: 20, name: "SEG_D", cidr: "172.16.20.0/24", ip: "172.16.20.1" }, { vlan: 30, name: "SERVERS", cidr: "172.16.30.0/24", ip: "172.16.30.1" }, { vlan: 100, name: "SEG_A", cidr: "172.16.100.0/24", ip: "172.16.100.1" }],
+    acls: [
+      { name: "SEGMENT_A_ACL", kind: "ip", uses: [{ acl: "SEGMENT_A_ACL", kind: "ip", vlan: 100, dir: "in", scope: "routed-in" }], rules: [
+        R(40, "permit", "tcp", "172.16.100.0/24", "172.16.30.0/24", { options: "established" }), R(1000, "deny", "ip", "172.16.100.0/24", "any")] },
+      { name: "SEGMENT_B_ACL", kind: "ip", uses: [{ acl: "SEGMENT_B_ACL", kind: "ip", vlan: 10, dir: "in", scope: "routed-in" }], rules: [
+        { seq: 10, action: "remark", remark: "monitoring and servers", line: '10 remark "monitoring and servers"' },
+        R(35, "permit", "icmp", "172.16.10.0/24", "172.16.30.0/24"), R(40, "permit", "tcp", "172.16.10.0/24", "172.16.30.0/24", { options: "established" }),
+        R(50, "permit", "tcp", "172.16.10.10", "172.16.40.0/24", { options: "established" }), R(110, "permit", "udp", "172.16.10.0/24", "198.51.100.9", { srcPort: "161" }),
+        R(130, "permit", "udp", "172.16.10.10", "198.51.100.18", { dstPort: "123" }), R(140, "permit", "tcp", "172.16.10.0/24", "172.16.30.0/24", { options: "established" }),
+        R(1000, "deny", "ip", "172.16.10.0/24", "any")] },
+      { name: "SEGMENT_D_ACL", kind: "ip", uses: [{ acl: "SEGMENT_D_ACL", kind: "ip", vlan: 20, dir: "in", scope: "routed-in" }], rules: [
+        R(10, "permit", "udp", "172.16.20.0/24", "198.51.100.18", { dstPort: "53" }), R(20, "permit", "tcp", "172.16.20.0/24", "198.51.100.18", { dstPort: "53" }),
+        R(110, "permit", "tcp", "172.16.20.0/24", "198.51.100.18", { dstPort: "88" }), R(112, "permit", "tcp", "172.16.20.0/24", "198.51.100.18", { dstPort: "389" }),
+        R(114, "permit", "tcp", "172.16.20.0/24", "198.51.100.18", { dstPort: "445" }), R(1000, "deny", "ip", "172.16.20.0/24", "any")] },
+      { name: "OLD_GUEST", kind: "ip", uses: [], rules: [R(10, "permit", "ip", "any", "any"), R(20, "deny", "tcp", "any", "any", { dstPort: "23" })] },
+    ],
+    findings: [
+      { acl: "SEGMENT_B_ACL", seq: 140, severity: "info", title: "Rule 140 in SEGMENT_B_ACL is never used", detail: "Rule 40 already permits everything it would. It can go." },
+      { acl: "OLD_GUEST", severity: "info", title: "OLD_GUEST isn't applied anywhere", detail: "No VLAN or port uses it in this config, so it filters nothing here, unless a RADIUS server or a user role hands it out." },
+      { acl: "OLD_GUEST", seq: 20, severity: "warning", title: "Rule 20 in OLD_GUEST never matches", detail: "Rule 10 comes first and already permits all of it, so this deny never happens. Move it up if it's meant to work." }],
+  };
+  const detail = (id) => ({ ...views.find((v) => v.id === id), acls: ["acc1", "acc2", "acc3"].includes(id) ? aclSet : undefined, snapshot: id === "acc4" || id === "io3" ? null : id === "io1" ? ioSnap : id === "io2" ? webSnap : snap, backups: [{ name: "20261023-210400.cfg", at: mins(4), size: 2400 }, { name: "20261019-081200.cfg", at: mins(6000), size: 2300 }] });
   window.go = { main: { App: {
     Platform: async () => "darwin", Version: async () => "0.3.0",
     // add ?locked to the preview URL to see the lock screen
     AppLock: async () => ({ enabled: /locked|pw/.test(location.search), locked: /locked/.test(location.search) && !window.__unlocked, starting: true, lockAfter: 15 }),
     Unlock: async (p) => { if (p !== "password") { await new Promise((r) => setTimeout(r, 400)); throw "wrong password"; } window.__unlocked = true; },
     LockNow: async () => { window.__unlocked = false; }, SetAppPassword: async () => {}, ForgetAppPassword: async () => { window.__unlocked = true; },
+    NetworkACLs: async () => ({ switches: 3, lists: aclSet.acls.map((a) => ({ name: a.name, differs: a.name === "SEGMENT_B_ACL", switches: [["acc1", "acc-2930-f1"], ["acc2", "acc-2930-f2"]].map(([id, name], i) => ({ id, name, rules: a.rules.length - (i && a.name === "SEGMENT_B_ACL" ? 1 : 0), uses: a.uses.map((u) => `VLAN ${u.vlan} in (routed)`), variant: a.name === "SEGMENT_B_ACL" ? i + 1 : 1 })) })),
+      findings: [{ acl: "SEGMENT_B_ACL", severity: "warning", title: "SEGMENT_B_ACL isn't the same on every switch", detail: "There are 2 versions: acc-2930-f1 (version 1), acc-2930-f2 (version 2)." }, ...aclSet.findings.map((f) => ({ ...f, switchId: "acc1", switch: "acc-2930-f1" }))] }),
+    CheckReach: async (q) => (q.src.startsWith("172.16.100") ? { verdict: "blocked", srcNet: "VLAN 100 SEG_A · 172.16.100.0/24 · acc-2930-f1", dstNet: "VLAN 30 SERVERS · 172.16.30.0/24 · acc-2930-f1",
+        request: { from: q.src, to: q.dst, what: `TCP ${q.port}, new connection`, permit: false, steps: [{ switchId: "acc1", switch: "acc-2930-f1", where: "VLAN 100 in (routed)", acl: "SEGMENT_A_ACL", seq: 1000, rule: "1000 deny ip 172.16.100.0 0.0.0.255 0.0.0.0 255.255.255.255", permit: false }] },
+        reply: { from: q.dst, to: q.src, what: `TCP from port ${q.port}, the answer`, permit: true, steps: [] } }
+      : { verdict: "allowed", srcNet: "VLAN 30 SERVERS · 172.16.30.0/24 · acc-2930-f1", dstNet: "VLAN 100 SEG_A · 172.16.100.0/24 · acc-2930-f1",
+        request: { from: q.src, to: q.dst, what: `TCP ${q.port}, new connection`, permit: true, steps: [] },
+        reply: { from: q.dst, to: q.src, what: `TCP from port ${q.port}, the answer`, permit: true, steps: [{ switchId: "acc1", switch: "acc-2930-f1", where: "VLAN 100 in (routed)", acl: "SEGMENT_A_ACL", seq: 40, rule: "   40 permit tcp 172.16.100.0 0.0.0.255 172.16.30.0 0.0.0.255 established", permit: true }] },
+        notes: ["ACLs on single ports (acc-2930-f1 1/A1) aren't part of this check: SwitchDesk doesn't know which port each address is plugged into."] }),
+    ExportMap: async () => "/Users/jaba/Desktop/SwitchDesk map.pdf", ExportText: async (n) => "/Users/jaba/Desktop/" + n,
     GetDashboard: async () => dash, GetSwitch: async (id) => detail(id), GetTopology: async () => topo, SaveLayout: async () => {},
     OpenSSH: async () => {},
     SSHClients: async () => [

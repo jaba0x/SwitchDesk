@@ -1,6 +1,8 @@
 package core
 
 import (
+	"net"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -49,6 +51,7 @@ type switchInfo struct {
 
 func buildTopology(infos []switchInfo, layout map[string]store.Point, showEndpoints bool) Topology {
 	idx := map[string]string{}           // match key -> node id
+	extShort := map[string]string{}      // external node id -> its short name
 	macs := map[string]map[string]bool{} // node id -> MACs that switch is known by
 	nodes := map[string]*Node{}
 	for _, in := range infos {
@@ -133,17 +136,38 @@ func buildTopology(infos []switchInfo, layout map[string]store.Point, showEndpoi
 			if id, ok := idx["name:"+name]; ok && agrees(id, nb) {
 				return id, true
 			}
-			// CDP device IDs are often FQDNs
-			if i := strings.IndexByte(name, '.'); i > 0 {
-				if id, ok := idx["name:"+name[:i]]; ok && agrees(id, nb) {
+			// CDP device IDs are often FQDNs, sometimes with the serial number
+			if short, _ := extIdentity(nb); short != "" && short != name {
+				if id, ok := idx["name:"+short]; ok && agrees(id, nb) {
 					return id, true
 				}
 			}
 		}
+		// A device that speaks both LLDP and CDP, or is seen by several
+		// switches, is reported under different names: a chassis MAC on one,
+		// a CDP device ID with the domain or serial number on the other
+		// (issue #49). It's one node when a MAC or its short name agrees, or
+		// its address does and the names don't disagree.
+		short, macs := extIdentity(nb)
+		for _, m := range macs {
+			if id, ok := idx["extmac:"+m]; ok {
+				return extSeen(idx, extShort, id, short, macs, nb.MgmtIP), false
+			}
+		}
+		if short != "" {
+			if id, ok := idx["extname:"+short]; ok {
+				return extSeen(idx, extShort, id, short, macs, nb.MgmtIP), false
+			}
+		}
+		if nb.MgmtIP != "" {
+			if id, ok := idx["extip:"+nb.MgmtIP]; ok && (short == "" || extShort[id] == "" || extShort[id] == short) {
+				return extSeen(idx, extShort, id, short, macs, nb.MgmtIP), false
+			}
+		}
 		key := ""
 		switch {
-		case aruba.NormMAC(nb.ChassisID) != "":
-			key = "ext:" + aruba.NormMAC(nb.ChassisID)
+		case len(macs) > 0:
+			key = "ext:" + macs[0]
 		case name != "":
 			key = "ext:" + name
 		case nb.MgmtIP != "":
@@ -151,14 +175,7 @@ func buildTopology(infos []switchInfo, layout map[string]store.Point, showEndpoi
 		default:
 			return "", false
 		}
-		// one external node per name even if chassis ids differ (stacks)
-		if name != "" {
-			if id, ok := idx["extname:"+name]; ok {
-				return id, false
-			}
-			idx["extname:"+name] = key
-		}
-		return key, false
+		return extSeen(idx, extShort, key, short, macs, nb.MgmtIP), false
 	}
 
 	edges := map[string]*Edge{}
@@ -197,6 +214,20 @@ func buildTopology(infos []switchInfo, layout map[string]store.Point, showEndpoi
 						label = nb.MgmtIP
 					}
 					nodes[to] = &Node{ID: to, Label: label, Kind: kind, Host: nb.MgmtIP, Model: shorten(nb.Description), Online: true}
+				} else if n := nodes[to]; n != nil {
+					// the same device seen again: keep the most telling name and details
+					if nb.SysName != "" && (n.Label == "" || n.Label == n.Host || strictMAC.MatchString(n.Label)) && !strictMAC.MatchString(nb.SysName) {
+						n.Label = nb.SysName
+					}
+					if n.Host == "" {
+						n.Host = nb.MgmtIP
+					}
+					if n.Model == "" {
+						n.Model = shorten(nb.Description)
+					}
+					if n.Kind == "host" && kind != "host" {
+						n.Kind = kind
+					}
 				}
 			}
 			remotePort := nb.PortID
@@ -269,6 +300,64 @@ func buildTopology(infos []switchInfo, layout map[string]store.Point, showEndpoi
 	}
 	sort.Slice(t.Edges, func(i, j int) bool { return t.Edges[i].ID < t.Edges[j].ID })
 	return t
+}
+
+var (
+	strictMAC = regexp.MustCompile(`^(?i)([0-9a-f]{2}[:-]?){5}[0-9a-f]{2}$|^(?i)[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}$`)
+	sepMAC    = regexp.MustCompile(`^(?i)sep([0-9a-f]{12})$`)
+	cdpSerial = regexp.MustCompile(`\([^()]*\)$`)
+)
+
+// extIdentity is how an outside device can be recognised again: its name
+// without domain or serial number, and the MACs it reports or is named after.
+func extIdentity(nb aruba.Neighbor) (string, []string) {
+	var macs []string
+	addMAC := func(s string) {
+		if m := aruba.NormMAC(s); m != "" && !contains(macs, m) {
+			macs = append(macs, m)
+		}
+	}
+	if aruba.NormMAC(nb.ChassisID) != "" {
+		addMAC(nb.ChassisID)
+	}
+	name := strings.ToLower(strings.TrimSpace(nb.SysName))
+	switch {
+	case strictMAC.MatchString(name):
+		addMAC(name)
+		return "", macs
+	case sepMAC.MatchString(name):
+		addMAC(sepMAC.FindStringSubmatch(name)[1]) // Cisco phones: SEP + MAC
+	}
+	name = strings.TrimSpace(cdpSerial.ReplaceAllString(name, "")) // sw01(FOC1234X0YZ)
+	if net.ParseIP(name) == nil {
+		if i := strings.IndexByte(name, '.'); i > 0 {
+			name = name[:i] // sw01.corp.example
+		}
+	}
+	return name, macs
+}
+
+// extSeen records the ways an outside device can be found again, and returns its id.
+func extSeen(idx, short map[string]string, id, name string, macs []string, ip string) string {
+	for _, m := range macs {
+		if _, ok := idx["extmac:"+m]; !ok {
+			idx["extmac:"+m] = id
+		}
+	}
+	if name != "" {
+		if _, ok := idx["extname:"+name]; !ok {
+			idx["extname:"+name] = id
+		}
+		if short[id] == "" {
+			short[id] = name
+		}
+	}
+	if ip != "" {
+		if _, ok := idx["extip:"+ip]; !ok {
+			idx["extip:"+ip] = id
+		}
+	}
+	return id
 }
 
 func classify(nb aruba.Neighbor) string {

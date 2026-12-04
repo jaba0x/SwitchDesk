@@ -751,6 +751,8 @@ type Detail struct {
 	SwitchView
 	Snapshot *aruba.Snapshot `json:"snapshot"`
 	Backups  []store.Backup  `json:"backups"`
+	// ACLs are read from the running config (issue #48); nil when it has none.
+	ACLs *aruba.ACLSet `json:"acls,omitempty"`
 }
 
 func (m *Manager) Detail(id string) (Detail, error) {
@@ -781,7 +783,11 @@ func (m *Manager) Detail(id string) (Detail, error) {
 				}
 				snap = &full
 			}
-			return Detail{SwitchView: v, Snapshot: snap, Backups: backups}, nil
+			d := Detail{SwitchView: v, Snapshot: snap, Backups: backups}
+			if snap != nil {
+				d.ACLs = aruba.ParseACLs(snap.Family, snap.RunningConfig)
+			}
+			return d, nil
 		}
 	}
 	return Detail{}, errors.New("switch not found")
@@ -845,6 +851,9 @@ func (m *Manager) noteApplied(id string, cmds []string, res aruba.ApplyResult) {
 
 // SaveConfig writes the running config to the startup config.
 func (m *Manager) SaveConfig(id string) error {
+	if err := m.mayChange(1); err != nil {
+		return err
+	}
 	err := m.withSession(id, 2*time.Minute, func(ctx context.Context, s *sshx.Session, _ aruba.Family) error {
 		res := aruba.ApplyCommands(ctx, s, []string{"write memory"})
 		if !res.OK {
@@ -896,6 +905,13 @@ func (m *Manager) PreviewVLAN(id string, ch aruba.VLANChange) ([]string, error) 
 
 // ApplyVLAN sends the change, then re-collects the switch.
 func (m *Manager) ApplyVLAN(id string, ch aruba.VLANChange) (aruba.ApplyResult, error) {
+	n := 1
+	if ch.Network {
+		n = 2
+	}
+	if err := m.mayChange(n); err != nil {
+		return aruba.ApplyResult{}, err
+	}
 	cmds, err := m.PreviewVLAN(id, ch)
 	if err != nil {
 		return aruba.ApplyResult{}, err
@@ -950,6 +966,9 @@ func (m *Manager) PreviewPortAccess(id string, ch aruba.PortAccessChange) ([]str
 
 // ApplyPortAccess sends the change, then re-collects the switch.
 func (m *Manager) ApplyPortAccess(id string, ch aruba.PortAccessChange) (aruba.ApplyResult, error) {
+	if err := m.mayChange(1); err != nil {
+		return aruba.ApplyResult{}, err
+	}
 	cmds, err := m.portAccessCommands(id, ch)
 	if err != nil {
 		return aruba.ApplyResult{}, err

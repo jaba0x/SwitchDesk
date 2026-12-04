@@ -6,9 +6,9 @@ const SDMap = (() => {
   let nodes = new Map(); // id -> node with x,y,vx,vy
   let view = { k: 1, tx: 0, ty: 0 };
   let alpha = 0, raf = 0, running = false, selected = null, hover = null;
-  let drag = null, saveTimer = 0, ro = null, firstFit = true, pendingFit = false;
+  let drag = null, saveTimer = 0, ro = null, firstFit = true, pendingFit = false, exporting = false;
   const DPR = () => window.devicePixelRatio || 1;
-  const C = { line: "#5d7088", text: "#e4e8ef", muted: "#8b95a7", panel: "#232a36", panel2: "#2a3240", border: "#3a4558", up: "#4cc38a", crit: "#f0616d", warn: "#e8b04a", info: "#6ea8fe", accent: "#8fb3ff" };
+  const C = { line: "#5d7088", text: "#e4e8ef", muted: "#8b95a7", panel: "#232a36", panel2: "#2a3240", border: "#3a4558", up: "#4cc38a", crit: "#f0616d", warn: "#e8b04a", info: "#6ea8fe", accent: "#8fb3ff", bg: "#1b212b" };
   const SW = { w: 136, h: 38 };
 
   function size() {
@@ -158,13 +158,14 @@ const SDMap = (() => {
 
   function draw() {
     if (!ctx) return;
-    const dpr = DPR();
+    const dpr = exporting ? 1 : DPR();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, cv.width, cv.height);
+    if (exporting) { ctx.fillStyle = C.bg; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); }
+    else ctx.clearRect(0, 0, cv.width, cv.height);
     // faint grid, like a floor plan
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const step = 40 * view.k;
-    if (step > 12) {
+    if (step > 12 && !exporting) {
       ctx.fillStyle = "rgba(139,149,167,.10)";
       const ox = view.tx % step, oy = view.ty % step;
       for (let x = ox; x < cv.clientWidth; x += step) for (let y = oy; y < cv.clientHeight; y += step) ctx.fillRect(x, y, 1.2, 1.2);
@@ -195,7 +196,7 @@ const SDMap = (() => {
       ctx.stroke();
       ctx.setLineDash([]);
       const focus = selected || hover;
-      if (view.k > 1.6 || (focus && (e.from === focus || e.to === focus))) labels.push([e.fromPort, a, cx, cy], [e.toPort, b, cx, cy]);
+      if (view.k > 1.6 || exporting || (focus && (e.from === focus || e.to === focus))) labels.push([e.fromPort, a, cx, cy], [e.toPort, b, cx, cy]);
     }
     for (const n of nodes.values()) (n.managed ? drawSwitch : drawDevice)(n);
     for (const l of labels) label(...l);
@@ -277,7 +278,7 @@ const SDMap = (() => {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(glyph, n.x, n.y + 0.5);
-    if (view.k > 0.5) {
+    if (view.k > 0.5 || exporting) {
       ctx.fillStyle = C.muted;
       ctx.font = '400 11px "Plex Sans", sans-serif';
       ctx.fillText(clip(n.label, 150), n.x, n.y + r + 11);
@@ -384,6 +385,103 @@ const SDMap = (() => {
     draw();
   }
 
+  // ---------- layouts (issue #49) ----------
+  // A tree from the spanning-tree root (or the busiest switch): each node
+  // under the neighbor that is one hop closer to the root.
+  function tree() {
+    const depth = layers();
+    const adj = new Map(topo.nodes.map((n) => [n.id, []]));
+    for (const e of topo.edges) { adj.get(e.from)?.push(e.to); adj.get(e.to)?.push(e.from); }
+    const kids = new Map(), roots = [], seen = new Set();
+    const byDepth = [...nodes.values()].sort((a, b) => depth.get(a.id) - depth.get(b.id) || (b.managed - a.managed) || String(a.label).localeCompare(String(b.label)));
+    for (const n of byDepth) {
+      const d = depth.get(n.id);
+      const parent = (adj.get(n.id) || []).find((p) => seen.has(p) && depth.get(p) === d - 1);
+      if (parent) kids.get(parent).push(n.id); else roots.push(n.id);
+      kids.set(n.id, []);
+      seen.add(n.id);
+    }
+    // switches first under a parent, so devices fan out at the edges
+    for (const [, k] of kids) k.sort((a, b) => nodes.get(b).managed - nodes.get(a).managed);
+    return { kids, roots, depth };
+  }
+
+  function arrange(kind) {
+    if (!nodes.size) return;
+    if (kind === "spread") return relayout();
+    const { kids, roots } = tree();
+    const lr = kind === "lr";
+    // room each node needs across its row: switches are wide boxes, devices small dots
+    const size = (id) => (nodes.get(id).managed ? (lr ? 64 : 176) : (lr ? 40 : 84));
+    const width = new Map();
+    const measure = (id) => {
+      const w = Math.max(size(id), kids.get(id).reduce((s, k) => s + measure(k), 0));
+      width.set(id, w);
+      return w;
+    };
+    const place = (id, at, level) => {
+      const n = nodes.get(id), w = width.get(id);
+      const along = at + w / 2;
+      if (lr) { n.x = level * 280; n.y = along; } else { n.x = along; n.y = level * LAYER; }
+      let pos = at + (w - kids.get(id).reduce((s, k) => s + width.get(k), 0)) / 2;
+      for (const k of kids.get(id)) { place(k, pos, level + 1); pos += width.get(k); }
+    };
+    if (kind === "circle") {
+      // switches on a ring in tree order, their devices on an outer ring behind them
+      const order = [];
+      const walk = (id) => { order.push(id); kids.get(id).forEach(walk); };
+      roots.forEach(walk);
+      const sw = order.filter((id) => nodes.get(id).managed), dev = order.filter((id) => !nodes.get(id).managed);
+      const r1 = Math.max(220, (sw.length * 190) / (2 * Math.PI)), r2 = Math.max(r1 + 170, (dev.length * 70) / (2 * Math.PI));
+      sw.forEach((id, i) => { const a = (i / sw.length) * 2 * Math.PI - Math.PI / 2; const n = nodes.get(id); n.x = Math.cos(a) * r1; n.y = Math.sin(a) * r1; });
+      if (sw.length === 1) { const n = nodes.get(sw[0]); n.x = 0; n.y = 0; }
+      // each device just outside the switch it hangs off
+      const angle = new Map(sw.map((id, i) => [id, sw.length === 1 ? -Math.PI / 2 : (i / sw.length) * 2 * Math.PI - Math.PI / 2]));
+      const parentOf = new Map();
+      for (const [p, k] of kids) for (const c of k) parentOf.set(c, p);
+      const groups = new Map();
+      for (const id of dev) { let p = parentOf.get(id); while (p && !nodes.get(p).managed) p = parentOf.get(p); const g = groups.get(p) || []; g.push(id); groups.set(p, g); }
+      const step = 70 / r2;
+      let free = 0;
+      for (const [p, g] of groups) {
+        const base = angle.has(p) ? angle.get(p) : (free++ / Math.max(1, groups.size)) * 2 * Math.PI;
+        g.forEach((id, i) => { const a = base + (i - (g.length - 1) / 2) * step; const n = nodes.get(id); n.x = Math.cos(a) * r2; n.y = Math.sin(a) * r2; });
+      }
+    } else {
+      let at = 0;
+      for (const r of roots) { measure(r); place(r, at, 0); at += width.get(r) + 40; }
+    }
+    for (const n of nodes.values()) { n.pinned = true; n.vx = n.vy = 0; }
+    alpha = 0;
+    scheduleSave();
+    fit();
+  }
+
+  // The whole map as a picture, 2 pixels per map unit, for PNG and PDF.
+  function exportImage(fmt) {
+    if (!nodes.size) return null;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const n of nodes.values()) {
+      const w = n.managed ? SW.w / 2 + 10 : 90, h = n.managed ? SW.h / 2 + 26 : 36;
+      x0 = Math.min(x0, n.x - w); y0 = Math.min(y0, n.y - h); x1 = Math.max(x1, n.x + w); y1 = Math.max(y1, n.y + h);
+    }
+    const pad = 40, k = Math.min(2, 8000 / Math.max(x1 - x0 + 2 * pad, y1 - y0 + 2 * pad));
+    const off = document.createElement("canvas");
+    off.width = Math.ceil((x1 - x0 + 2 * pad) * k);
+    off.height = Math.ceil((y1 - y0 + 2 * pad) * k);
+    const keep = { ctx, view, selected, hover };
+    ctx = off.getContext("2d");
+    view = { k, tx: (pad - x0) * k, ty: (pad - y0) * k };
+    selected = hover = null;
+    exporting = true;
+    try { draw(); } finally {
+      exporting = false;
+      ({ ctx, view, selected, hover } = keep);
+      draw();
+    }
+    return { url: off.toDataURL("image/" + (fmt === "pdf" ? "jpeg" : "png"), 0.92), w: off.width, h: off.height, k };
+  }
+
   function relayout() {
     for (const n of nodes.values()) { n.pinned = false; n.x += (Math.random() - 0.5) * 40; n.y += (Math.random() - 0.5) * 40; }
     pendingFit = true;
@@ -412,6 +510,6 @@ const SDMap = (() => {
       ro?.disconnect();
       ro = null;
     },
-    reload, fit, relayout,
+    reload, fit, relayout, arrange, exportImage,
   };
 })();
