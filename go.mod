@@ -7,7 +7,7 @@ toolchain go1.26.11
 require (
 	github.com/pkg/sftp v1.13.9
 	github.com/wailsapp/wails/v2 v2.10.2
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 )
 
 require (
