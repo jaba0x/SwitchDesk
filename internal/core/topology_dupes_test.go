@@ -1,6 +1,8 @@
 package core
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/jaba0x/switchdesk/internal/aruba"
@@ -41,5 +43,19 @@ func TestTopologyMergesLLDPAndCDP(t *testing.T) {
 	}
 	if fw != 2 { // one link from each switch
 		t.Fatalf("firewall links: %+v", topo.Edges)
+	}
+}
+
+// Issue #55: switches without any LLDP or CDP links still give lists, not
+// null, so the map can draw them.
+func TestTopologyWithoutLinks(t *testing.T) {
+	sw := store.Switch{ID: "a", Host: "10.0.0.1"}
+	topo := buildTopology([]switchInfo{{sw: sw, snap: &aruba.Snapshot{Family: aruba.FamilyAOSS}}}, nil, true)
+	b, _ := json.Marshal(topo)
+	if !strings.Contains(string(b), `"edges":[]`) || len(topo.Nodes) != 1 {
+		t.Fatalf("%s", b)
+	}
+	if b, _ := json.Marshal(buildTopology(nil, nil, true)); string(b) != `{"nodes":[],"edges":[]}` {
+		t.Fatalf("empty: %s", b)
 	}
 }

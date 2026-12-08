@@ -564,7 +564,7 @@ input.tgl:checked::after { left: 17px; background: #fff; }
 input.tgl:disabled { cursor: default; }
 .rochip { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; font-size: 12px; color: #f3c97a; cursor: pointer; }
 .rochip svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; }
-.maptools select { width: auto; flex: none; padding: 4px 26px 4px 9px; font-size: 12.5px; }
+.maptools select { width: 132px !important; flex: none !important; padding: 4px 26px 4px 9px; font-size: 12.5px; }
 
 /* status bar (the lane at the bottom) */
 .sbar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--sbh); display: flex; align-items: center; gap: 4px; padding: 0 10px; background: #12161d; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 12.5px; z-index: 20; white-space: nowrap; overflow: hidden; }

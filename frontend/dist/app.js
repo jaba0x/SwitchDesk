@@ -2461,6 +2461,7 @@ function mapHiddenMenu(btn) {
 
 // siteTopo keeps the site's switches, the devices they see, and the links between those
 function siteTopo(t) {
+  t = { ...t, nodes: t?.nodes || [], edges: t?.edges || [] };
   const hidden = mapHidden(), kinds = new Set(mapHiddenKinds());
   if (t && (Object.keys(hidden).length || kinds.size)) {
     const gone = new Set(t.nodes.filter((n) => n.id in hidden || (!n.managed && kinds.has(n.kind))).map((n) => n.id));

@@ -21,7 +21,8 @@ const SDMap = (() => {
   async function reload() {
     if (!running) return;
     try {
-      topo = await opts.load();
+      const t = await opts.load();
+      topo = { ...t, nodes: t?.nodes || [], edges: t?.edges || [] };
     } catch (e) {
       opts.status("Couldn't load the map: " + e.message);
       return;

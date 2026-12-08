@@ -286,7 +286,8 @@ func buildTopology(infos []switchInfo, layout map[string]store.Point, showEndpoi
 		}
 	}
 
-	t := Topology{}
+	// empty lists, not null: a network without links still draws (issue #55)
+	t := Topology{Nodes: []Node{}, Edges: []Edge{}}
 	for _, n := range nodes {
 		if p, ok := layout[n.ID]; ok {
 			x, y := p.X, p.Y
