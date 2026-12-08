@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.0.25
+## 1.0.27
+
+**Updates from inside the app.** A new version downloads in the background, is checked against the release's checksums, and a restart from the bar at the bottom finishes it. Switches and settings stay where they are. Settings → Download new versions in the background turns the download off. This works from 1.0.27 on, so the step to 1.0.27 itself is still a download from GitHub.
+
+**A status bar along the bottom** with the version, the app's memory and CPU, how an update stands, how many switches are online, **Donate** ([Patreon](https://www.patreon.com/jaba0x)) and **Feedback**.
 
 **Access lists** ([#48](https://github.com/jaba0x/SwitchDesk/issues/48), asked for by [@glepping](https://github.com/glepping)), read from the running configs SwitchDesk already collects, on AOS-S and AOS-CX:
 
