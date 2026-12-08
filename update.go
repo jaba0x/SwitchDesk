@@ -406,7 +406,8 @@ func unzip(src, dst string) error {
 	}
 	for _, zf := range r.File {
 		p := filepath.Join(root, filepath.FromSlash(zf.Name))
-		if p != root && !strings.HasPrefix(p, root+string(os.PathSeparator)) {
+		rel, err := filepath.Rel(root, p)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) || filepath.IsAbs(rel) {
 			return fmt.Errorf("unsafe path %q", zf.Name)
 		}
 		inside, err := resolvedWithin(rootReal, p)
