@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.28
+
+- **Network map** opens again when the switches have no LLDP or CDP links between them. It failed with "topo.edges is not iterable" ([#55](https://github.com/jaba0x/SwitchDesk/issues/55), thanks [@weed-](https://github.com/weed-)).
+- German: the network map is now called **Netzwerkplan**.
+- Updates from inside the app never write through a link inside the downloaded archive.
+
 ## 1.0.27
 
 **Updates from inside the app.** A new version downloads in the background, is checked against the release's checksums, and a restart from the bar at the bottom finishes it. Switches and settings stay where they are. Settings → Download new versions in the background turns the download off. This works from 1.0.27 on, so the step to 1.0.27 itself is still a download from GitHub.
