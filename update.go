@@ -405,7 +405,11 @@ func unzip(src, dst string) error {
 		return err
 	}
 	for _, zf := range r.File {
-		p := filepath.Join(root, filepath.FromSlash(zf.Name))
+		name := filepath.FromSlash(zf.Name)
+		if !filepath.IsLocal(name) {
+			return fmt.Errorf("unsafe path %q", zf.Name)
+		}
+		p := filepath.Join(root, name)
 		rel, err := filepath.Rel(root, p)
 		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) || filepath.IsAbs(rel) {
 			return fmt.Errorf("unsafe path %q", zf.Name)
@@ -432,7 +436,8 @@ func unzip(src, dst string) error {
 			target, _ := io.ReadAll(io.LimitReader(rc, 4096))
 			rc.Close()
 			t := string(target)
-			if filepath.IsAbs(t) {
+			linkTarget := filepath.FromSlash(t)
+			if !filepath.IsLocal(linkTarget) {
 				return fmt.Errorf("unsafe link %q", zf.Name)
 			}
 			inside, err := resolvedLinkTarget(rootReal, filepath.Dir(p), t)
