@@ -39,6 +39,9 @@ const ICON = {
   client: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
   search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>',
   port: '<svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5"/><path d="M8 18v-4h8v4M10 14v-3h4v3"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+  chat: '<svg viewBox="0 0 24 24"><path d="M5 5h14v10H10l-4 4v-4H5z"/></svg>',
   lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   pin: '<svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></svg>',
   edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>',
@@ -198,6 +201,10 @@ async function saveAutoUpdate(on) {
   S.settings = { ...(S.settings || {}), noUpdateCheck: !on };
   try { await call("SaveSettings", S.settings); } catch (e) { toast(e.message, true); }
 }
+async function saveAutoDownload(on) {
+  S.settings = { ...(S.settings || {}), noAutoUpdate: !on };
+  try { await call("SaveSettings", S.settings); } catch (e) { toast(e.message, true); }
+}
 
 // Interface font and size from Settings (issue #25). Defaults change nothing.
 const UI_FONTS = { "": null, system: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif', verdana: 'Verdana, Tahoma, sans-serif' };
@@ -341,10 +348,11 @@ function renderSide() {
     ${item("clients", "client", "Clients")}
     ${item("firmware", "chip", "Firmware", fwCount ? `<span class="count info">${fwCount}</span>` : "")}
     ${item("settings", "gear", "Settings")}
-    <div class="side-foot">${S.settings?.readOnly ? `<a class="rochip" data-go="#/settings" title="Changes to switches are turned off in Settings, under Safety">${ICON.lock}<span>Read only</span></a>` : ""}${sd ? `${sd.online} of ${sd.total} online` : ""}${sd?.collecting ? `<br>Collecting from ${plural(sd.collecting, "switch").replace("switchs", "switches")}` : ""}
+    <div class="side-foot">
       <a class="credit" onclick="openURL('https://clihero.com')" title="clihero.com">
         <img src="clihero-logo-white.png" alt="clihero.com">
         <span>Built by Jaba Macharashvili</span></a></div>`;
+  renderStatusBar();
 }
 
 // URLs go through a data attribute, never into inline JavaScript
@@ -2992,6 +3000,7 @@ async function renderSettings() {
       <div><b>SwitchDesk ${esc(ver)}</b>
         <div class="muted" style="font-size:13px;margin-top:2px">Built by Jaba Macharashvili · <a onclick="openURL('https://clihero.com')">clihero.com</a> · <a onclick="openURL('https://jaba0x.github.io/SwitchDesk/')">Documentation</a> · <a onclick="openURL('https://github.com/jaba0x/SwitchDesk')">GitHub</a></div>
         <label class="check" style="margin-top:12px"><input type="checkbox" id="autoupd" ${set.noUpdateCheck ? "" : "checked"} onchange="saveAutoUpdate(this.checked)"> Check for new versions automatically <span class="faint">(asks GitHub every few hours; nothing about you or your switches is sent)</span></label>
+        <label class="check" style="margin-top:6px"><input type="checkbox" ${set.noAutoUpdate ? "" : "checked"} onchange="saveAutoDownload(this.checked)"> Download new versions in the background <span class="faint">(checked against the release's checksums; a restart from the bar at the bottom finishes the update)</span></label>
         <div style="margin-top:10px;display:flex;gap:10px;align-items:center"><button class="btn small" onclick="checkUpdate(this)">${ICON.refresh}Check for updates</button><span id="updres" class="muted" style="font-size:13px"></span></div></div>
     </div></section></div>`;
   sshClientHint();
@@ -3273,38 +3282,107 @@ async function delCred(id) {
 // ---------- app updates ----------
 function openURL(u) { call("OpenURL", u).catch(() => {}); }
 
-function skippedVersion() {
-  try { return localStorage.getItem("sd-skip-version") || ""; } catch { return ""; }
+// ---------- status bar and updates ----------
+// The lane at the bottom: the app's version and footprint, how an update
+// stands, the network at a glance, and the way to support SwitchDesk.
+const PATREON = "https://www.patreon.com/jaba0x";
+const SB = { stats: null, upd: null };
+
+function renderStatusBar() {
+  const bar = $("#sbar");
+  if (!bar) return;
+  const sd = siteDash();
+  const st = SB.stats, u = SB.upd;
+  const mb = (n) => (n >= 1024 ? (n / 1024).toFixed(1) + " GB" : n.toFixed(1) + " MB");
+  let upd = `<button class="sbi" onclick="checkUpdate()" title="Check for a new version now"><span class="sbok">${ICON.check}</span><span>Up to date</span></button>`;
+  if (SB.checking) upd = `<span class="sbi"><span class="sbspin"></span><span>Checking…</span></span>`;
+  else if (u?.available) {
+    const pct = u.total ? Math.min(100, Math.round((u.done / u.total) * 100)) : 0;
+    switch (u.state) {
+      case "downloading":
+        upd = `<span class="sbi sbpill" title="Downloading SwitchDesk ${esc(u.latest)} in the background"><span class="sbspin"></span><span>${esc(u.latest)} · ${pct}%</span></span>`; break;
+      case "ready":
+        upd = `<button class="sbi sbpill ok" onclick="installUpdate()" title="SwitchDesk ${esc(u.latest)} is downloaded and checked. Restart to use it; your switches and settings stay."><span class="sbok">${ICON.check}</span><span>${esc(u.latest)} ready</span><b>Restart</b></button>`; break;
+      case "installing":
+        upd = `<span class="sbi sbpill ok"><span class="sbspin"></span><span>Updating to ${esc(u.latest)}…</span></span>`; break;
+      case "error":
+        upd = `<button class="sbi sbpill warn" onclick="retryUpdate()" title="${esc(u.error || "")}. Click to try again."><span>!</span><span>${esc(u.latest)}: update failed</span><b>Retry</b></button>`; break;
+      case "manual":
+        upd = `<button class="sbi sbpill" data-open-url="${esc(u.url)}" title="${esc(u.manual || "")}"><span>↓</span><span>${esc(u.latest)} available</span><b>Download</b></button>`; break;
+      default:
+        upd = `<button class="sbi sbpill" onclick="retryUpdate()" title="Download it in the background"><span>↓</span><span>${esc(u.latest)} available</span><b>Download</b></button>`;
+    }
+  }
+  bar.innerHTML = `<span class="sbi sbapp"><img src="appicon-64.png" alt=""><span>SwitchDesk ${esc(S.version || "")}</span>${st ? `<span class="sbdim">· ${mb(st.memMB)} · ${st.cpu.toFixed(1)}% CPU</span>` : ""}</span>
+    ${upd}
+    ${sd?.total ? `<a class="sbi" data-go="#/switches" title="Switches online"><span class="sbdot ${sd.online < sd.total ? "warn" : ""}"></span><span>${sd.online} of ${sd.total} online</span></a>` : ""}
+    ${sd?.collecting ? `<span class="sbi"><span class="sbspin"></span><span>Collecting from ${plural(sd.collecting, "switch").replace("switchs", "switches")}</span></span>` : ""}
+    <span class="grow"></span>
+    ${S.settings?.readOnly ? `<a class="sbi rochip" data-go="#/settings" title="Changes to switches are turned off in Settings, under Safety">${ICON.lock}<span>Read only</span></a>` : ""}
+    <button class="sbi sbdonate" data-open-url="${PATREON}" title="Support SwitchDesk on Patreon">${ICON.heart}<span>Donate</span></button>
+    <button class="sbi" data-open-url="https://github.com/jaba0x/SwitchDesk/issues/new/choose" title="Report a problem or ask for a feature on GitHub">${ICON.chat}<span>Feedback</span></button>`;
 }
 
-function showUpdate(u, force) {
-  const bar = $("#updbar");
-  if (!bar || !u?.available) return;
-  if (!force && skippedVersion() === u.latest) return;
-  S.update = u;
-  bar.innerHTML = `<div class="updbar"><b>SwitchDesk ${esc(u.latest)} is available.</b><span>You have ${esc(u.current)}.</span><span class="grow"></span>
-    <button class="ubtn" data-open-url="${esc(u.url)}">Download update</button>
-    <button class="ulink" onclick="hideUpdate()">Later</button></div>`;
-  $("#content").classList.add("hasupd");
+function updateState(u) {
+  const prev = SB.upd;
+  SB.upd = u;
+  if (u?.state === "ready" && prev?.state !== "ready") {
+    notice(`SwitchDesk ${u.latest} is ready`, "Downloaded and checked. Restart when it suits you; your switches and settings stay.", { label: "Restart now", run: installUpdate });
+  }
+  if (u?.state === "error" && prev?.state !== "error") notice(`Couldn't update to ${u.latest}`, u.error || "", null, true);
+  renderStatusBar();
 }
 
-function hideUpdate() {
-  try { localStorage.setItem("sd-skip-version", S.update?.latest || ""); } catch {}
-  $("#updbar").innerHTML = "";
-  $("#content").classList.remove("hasupd");
+async function installUpdate() {
+  try { await call("InstallUpdate"); } catch (e) { notice("The update didn't install", e.message, null, true); }
+}
+async function retryUpdate() {
+  try { await call("DownloadUpdate"); } catch (e) { toast(e.message, true); }
 }
 
 async function checkUpdate(btn) {
   btn?.classList.add("spin");
+  SB.checking = true;
+  renderStatusBar();
   const res = $("#updres");
   try {
     const u = await call("CheckForUpdate");
-    if (u.available) {
-      showUpdate(u, true);
-      if (res) res.innerHTML = `Version ${esc(u.latest)} is available.`;
-    } else if (res) res.textContent = `You're on the latest version (${u.current}).`;
-  } catch (e) { if (res) res.textContent = e.message; }
+    SB.checking = false;
+    updateState(u);
+    if (res) res.textContent = u.available ? `Version ${u.latest} is available. It shows in the bar at the bottom.` : `You're on the latest version (${u.current}).`;
+    else if (!u.available) toast(`You're on the latest version (${u.current}).`);
+  } catch (e) {
+    SB.checking = false;
+    renderStatusBar();
+    if (res) res.textContent = e.message; else toast(e.message, true);
+  }
   btn?.classList.remove("spin");
+}
+
+async function pollStats() {
+  try { SB.stats = await call("AppStats"); renderStatusBar(); } catch {}
+}
+
+// A card in the corner for things worth more than a toast.
+function notice(title, text, action, err) {
+  const t = document.createElement("div");
+  t.className = "notice" + (err ? " err" : "");
+  t.innerHTML = `<span class="nicon">${err ? "!" : ICON.check}</span><div><b></b><div class="ntext"></div>${action ? `<button class="btn small primary"></button>` : ""}</div><button class="nclose" title="Close">×</button>`;
+  $("b", t).textContent = title;
+  $(".ntext", t).textContent = text;
+  if (action) { const b = $("button.primary", t); b.textContent = action.label; b.onclick = () => { t.remove(); action.run(); }; }
+  $(".nclose", t).onclick = () => t.remove();
+  $("#toasts").appendChild(t);
+  if (!action) setTimeout(() => t.remove(), err ? 12000 : 8000);
+}
+
+// After an update, once: say so, with what's new.
+function sayUpdated() {
+  let last = "";
+  try { last = localStorage.getItem("sd-last-version") || ""; localStorage.setItem("sd-last-version", S.version || ""); } catch {}
+  if (last && S.version && last !== S.version) {
+    notice(`SwitchDesk updated to ${S.version}`, "Your switches and settings came along.", { label: "What's new", run: () => openURL("https://jaba0x.github.io/SwitchDesk/docs/changelog/") });
+  }
 }
 
 // ---------- boot ----------
@@ -3366,8 +3444,11 @@ async function start() {
   S.dash = await call("GetDashboard").finally(() => clearTimeout(slow));
   window.runtime?.EventsOn?.("changed", () => refreshData().catch(() => {}));
   window.runtime?.EventsOn?.("firmware-download", (p) => { if (FW.dl) { FW.dl = p; drawDl(); } });
-  window.runtime?.EventsOn?.("update-available", showUpdate);
-  call("LastUpdateCheck").then((u) => u && showUpdate(u)).catch(() => {});
+  window.runtime?.EventsOn?.("update-state", updateState);
+  call("LastUpdateCheck").then((u) => u && updateState(u)).catch(() => {});
+  sayUpdated();
+  pollStats();
+  setInterval(pollStats, 5000);
   const notice = await call("StartupNotice").catch(() => "");
   if (notice) toast(notice, true);
   // keep relative times fresh even when nothing changes

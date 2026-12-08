@@ -119,6 +119,9 @@ type Settings struct {
 	// NoUpdateCheck turns off the automatic check for new versions on
 	// GitHub; "Check for updates" in Settings still works.
 	NoUpdateCheck bool `json:"noUpdateCheck"`
+	// NoAutoUpdate stops new versions from being downloaded in the
+	// background; the status bar offers them instead.
+	NoAutoUpdate bool `json:"noAutoUpdate"`
 	// AutoPortNames names ports after their LLDP neighbor each time a switch
 	// is read, and saves the config (issue #32). Ports with a name someone
 	// typed are never renamed.
