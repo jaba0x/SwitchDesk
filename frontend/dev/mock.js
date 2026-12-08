@@ -176,7 +176,7 @@ password manager`;
   };
   const detail = (id) => ({ ...views.find((v) => v.id === id), acls: ["acc1", "acc2", "acc3"].includes(id) ? aclSet : undefined, snapshot: id === "acc4" || id === "io3" ? null : id === "io1" ? ioSnap : id === "io2" ? webSnap : snap, backups: [{ name: "20261023-210400.cfg", at: mins(4), size: 2400 }, { name: "20261019-081200.cfg", at: mins(6000), size: 2300 }] });
   window.go = { main: { App: {
-    Platform: async () => "darwin", Version: async () => "1.0.25",
+    Platform: async () => "darwin", Version: async () => "1.0.27",
     // add ?locked to the preview URL to see the lock screen
     AppLock: async () => ({ enabled: /locked|pw/.test(location.search), locked: /locked/.test(location.search) && !window.__unlocked, starting: true, lockAfter: 15 }),
     Unlock: async (p) => { if (p !== "password") { await new Promise((r) => setTimeout(r, 400)); throw "wrong password"; } window.__unlocked = true; },
@@ -245,8 +245,8 @@ password manager`;
     PickImportFile: async () => "/Users/jaba/Downloads/SwitchDesk-2026-10-23.sdbak",
     InspectImport: async () => ({ switches: 7, createdAt: new Date().toISOString(), history: true }),
     StartupNotice: async () => "",
-    LastUpdateCheck: async () => ({ current: "1.0.25", latest: "1.0.26", available: true, state: (location.search.match(/upd=(\w+)/) || [])[1] || "ready", done: 9e6, total: 2.1e7, error: "the download broke off; it will be tried again", url: "https://github.com/jaba0x/SwitchDesk/releases/tag/v1.0.26" }),
-    AppStats: async () => ({ version: "1.0.25", memMB: 38.4 + Math.random(), cpu: Math.random() * 0.6 }),
+    LastUpdateCheck: async () => ({ current: "1.0.27", latest: "1.0.28", available: !/upd=uptodate/.test(location.search), state: (location.search.match(/upd=(\w+)/) || [])[1] || "ready", done: 9e6, total: 2.1e7, error: "the download broke off; it will be tried again", url: "https://github.com/jaba0x/SwitchDesk/releases/tag/v1.0.28" }),
+    AppStats: async () => ({ version: "1.0.27", memMB: 38.4 + Math.random(), cpu: Math.random() * 0.6 }),
     InstallUpdate: async () => null, DownloadUpdate: async () => null,
     CheckForUpdate: async () => ({ current: "0.3.0", latest: "0.4.0", available: true, url: "https://github.com/jaba0x/SwitchDesk/releases/tag/v0.4.0" }),
     OpenURL: async () => {},

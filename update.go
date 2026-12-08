@@ -330,6 +330,11 @@ func unzip(src, dst string) error {
 		if p != root && !strings.HasPrefix(p, root+string(os.PathSeparator)) {
 			return fmt.Errorf("unsafe path %q", zf.Name)
 		}
+		// nothing is written through a link unpacked earlier, so a link
+		// can't be used to step outside dst
+		if err := noLinkIn(root, filepath.Dir(p)); err != nil {
+			return fmt.Errorf("unsafe path %q: %w", zf.Name, err)
+		}
 		mode := zf.Mode()
 		switch {
 		case mode.IsDir():
@@ -345,8 +350,15 @@ func unzip(src, dst string) error {
 			target, _ := io.ReadAll(io.LimitReader(rc, 4096))
 			rc.Close()
 			t := string(target)
-			if filepath.IsAbs(t) {
+			// links stay inside their own folder or below it: an app bundle
+			// needs no more (Versions/Current), and ".." could chain out
+			if filepath.IsAbs(t) || strings.HasPrefix(t, "/") || strings.HasPrefix(t, `\\`) || filepath.VolumeName(t) != "" {
 				return fmt.Errorf("unsafe link %q", zf.Name)
+			}
+			for _, part := range strings.FieldsFunc(t, func(r rune) bool { return r == '/' || r == '\\' }) {
+				if part == ".." {
+					return fmt.Errorf("unsafe link %q", zf.Name)
+				}
 			}
 			if abs := filepath.Join(filepath.Dir(p), t); abs != root && !strings.HasPrefix(abs, root+string(os.PathSeparator)) {
 				return fmt.Errorf("unsafe link %q", zf.Name)
@@ -380,6 +392,33 @@ func unzip(src, dst string) error {
 		}
 		if err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// noLinkIn reports an error when any folder from root down to dir is a
+// symbolic link.
+func noLinkIn(root, dir string) error {
+	rel, err := filepath.Rel(root, dir)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
+		return errors.New("outside the folder")
+	}
+	cur := root
+	for _, part := range strings.Split(rel, string(os.PathSeparator)) {
+		if part == "." || part == "" {
+			continue
+		}
+		cur = filepath.Join(cur, part)
+		fi, err := os.Lstat(cur)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return errors.New("goes through a link")
 		}
 	}
 	return nil

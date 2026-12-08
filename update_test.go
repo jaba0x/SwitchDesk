@@ -13,17 +13,18 @@ func writeZip(t *testing.T, path string, files map[string]string, link [2]string
 		t.Fatal(err)
 	}
 	w := zip.NewWriter(f)
-	for name, body := range files {
-		h := &zip.FileHeader{Name: name, Method: zip.Deflate}
-		h.SetMode(0o755)
-		fw, _ := w.CreateHeader(h)
-		fw.Write([]byte(body))
-	}
+	// the link first, so a later file could try to go through it
 	if link[0] != "" {
 		h := &zip.FileHeader{Name: link[0]}
 		h.SetMode(os.ModeSymlink | 0o777)
 		fw, _ := w.CreateHeader(h)
 		fw.Write([]byte(link[1]))
+	}
+	for name, body := range files {
+		h := &zip.FileHeader{Name: name, Method: zip.Deflate}
+		h.SetMode(0o755)
+		fw, _ := w.CreateHeader(h)
+		fw.Write([]byte(body))
 	}
 	w.Close()
 	f.Close()
@@ -62,6 +63,9 @@ func TestUnzipUpdate(t *testing.T) {
 		{map[string]string{"a/../../evil": "x"}, [2]string{}},
 		{nil, [2]string{"SwitchDesk.app/l", "/etc"}},
 		{nil, [2]string{"SwitchDesk.app/l", "../../.."}},
+		{nil, [2]string{"SwitchDesk.app/l", "a/../b"}},
+		// a link, then a file written through it
+		{map[string]string{"SwitchDesk.app/l/evil": "x"}, [2]string{"SwitchDesk.app/l", "Contents"}},
 	} {
 		z := filepath.Join(dir, "bad.zip")
 		writeZip(t, z, bad.files, bad.link)

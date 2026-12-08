@@ -22,7 +22,8 @@
   <a href="https://jaba0x.github.io/SwitchDesk/"><b>Website</b></a> ·
   <a href="https://jaba0x.github.io/SwitchDesk/docs/"><b>Documentation</b></a> ·
   <a href="https://jaba0x.github.io/SwitchDesk/docs/changelog/"><b>What's new</b></a> ·
-  <a href="https://github.com/jaba0x/SwitchDesk/discussions"><b>Discussions</b></a>
+  <a href="https://github.com/jaba0x/SwitchDesk/discussions"><b>Discussions</b></a> ·
+  <a href="https://www.patreon.com/jaba0x"><b>❤️ Donate</b></a>
 </p>
 
 <p align="center">
@@ -61,6 +62,14 @@ Every morning I want to know the same things about the switch network: is everyt
     <td><img src="docs/readme/clients.png" alt="Clients page" width="440"><br><sub><b>Clients.</b> Every MAC address once, at the port it's plugged into.</sub></td>
     <td><img src="docs/readme/switches.png" alt="Switch list" width="440"><br><sub><b>Switch list.</b> Sites, tags, columns you pick, and actions for many switches at once.</sub></td>
   </tr>
+  <tr>
+    <td><img src="docs/readme/acls.png" alt="Access lists page with a connection check" width="440"><br><sub><b>Can it get through?</b> One connection followed through every ACL on the way, both directions, with the rule that decides.</sub></td>
+    <td><img src="docs/readme/switch-acls.png" alt="ACLs tab of a switch" width="440"><br><sub><b>Access lists.</b> Every rule, where the list is applied, and the rules that never match.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/readme/update.png" alt="Status bar with an update ready" width="440"><br><sub><b>Updates inside the app.</b> Downloaded and checked in the background; one restart from the bar at the bottom.</sub></td>
+    <td><img src="docs/readme/safety.png" alt="Safety switches in Settings" width="440"><br><sub><b>Safety switches.</b> Make SwitchDesk read-only, one switch at a time, or keep firmware alone.</sub></td>
+  </tr>
 </table>
 
 ## ✨ Features
@@ -98,11 +107,18 @@ A network-wide matrix shows which switch carries which VLAN and flags names that
 ### 🔐 Port access (802.1X and MAC authentication)
 On AOS-S and AOS-CX, add or remove RADIUS servers and turn 802.1X and MAC authentication on or off per port, with the client limit and re-authentication period. On AOS-S you pick the VLAN for clients that don't log in. On AOS-CX you create local roles with their VLAN and choose per port which role a client gets after a login, after a rejected login, while RADIUS can't be reached and before a login. AOS-CX also lists the connected clients from `show port-access clients detail`: port, MAC address, user, IP address, login method, status, role and the VLAN the client was put in. Ports that link to another switch or an access point are marked, and you're warned before turning on a login there. Shared secrets never appear on screen, in the command preview or in the transcript.
 
+### 🛡️ Access lists
+The ACLs tab of a switch shows every IPv4 access list on it (AOS-S and AOS-CX) with its rules and where it's applied, read from the running config, so nothing extra is sent to the switch. Search by an address to see only the rules that touch it. SwitchDesk points out rules that never match because an earlier one already catches them, rules that aren't needed, rules that don't fit the VLAN they're on, lists that only deny, and lists applied but missing from the config.
+
+The **ACLs** page does the same for the whole network and flags a list that has different rules on different switches. **Can it get through?** takes two addresses, a protocol and a port, follows the connection through the ACLs both ways, and shows the rule that allows or stops it at each step. Where traffic leaves your switches for a firewall, it says so instead of guessing.
+
 ### 🗺️ Network map
-Built from LLDP and CDP and laid out top-down from the spanning-tree root. Drag switches wherever you like and the layout is kept. Blocked links are dashed amber, down links red. Firewalls, access points and switches you don't manage get their own shapes. Phones and hosts stay hidden until you turn them on, and you can hide single devices or all access points at once. Hover a switch to see port numbers on its links, double-click to open it.
+Built from LLDP and CDP and laid out top-down from the spanning-tree root. Drag switches wherever you like and the layout is kept. Blocked links are dashed amber, down links red. Firewalls, access points and switches you don't manage get their own shapes. Phones and hosts stay hidden until you turn them on, and you can hide single devices or all access points at once. Hover a switch to see port numbers on its links, double-click to open it. A device that LLDP and CDP name differently, or that several switches see, is drawn once.
+
+**Layout…** arranges the map as a tree from the top down or from left to right, or as a circle. **Save as…** saves the whole map as a PDF or a PNG with the port numbers on every link.
 
 ### 🏢 Sites, tags and the switch list
-Search by name, address, site, model or software, or by state: `offline`, `disabled`, `problem`. Words combine, so `acc offline` finds offline access switches. Press `/` to jump to the search box. Pick the columns, drag them around and resize them. Tick switches to collect, disable, enable or delete them together, give them a site or tags, or open them all in the browser or SSH.
+Search by name, address, site, model or software, or by state: `offline`, `disabled`, `problem`. Words combine, so `acc offline` finds offline access switches. Press `/` to jump to the search box. Pick the columns, drag them around and resize them. Tick switches to collect, disable, enable or delete them together, give them a site or tags, or open them all in the browser or SSH. **Export** saves the list as a CSV file for Excel or an inventory system.
 
 Give switches a site and every page gets site tabs: the dashboard, switch list, network map, ports, VLANs, clients and firmware narrow to that site's switches, so a VLAN added or renamed there only reaches that site. That matters when VLAN 2 is voice on one site and production on another.
 
@@ -127,6 +143,9 @@ HPE only offers firmware downloads after you sign in, so you fill the library yo
 
 ### ⏱️ Status checks
 Between full reads, SwitchDesk checks that each switch is still up, and Settings decides how. By default it opens a TCP connection to port 22 and closes it straight away. That works over most VPN and zero trust setups, but the switch logs every check as an SSH connection, which fills the log on a busy network. Switch the check to ping and no SSH connections are made, as long as ICMP reaches the switches. Turn it off and a switch's status only changes when it's read. With the read interval at 0 as well, SwitchDesk connects only when you click **Collect now**.
+
+### 🧯 Safety switches
+Settings → Safety decides what SwitchDesk may change: nothing at all (read-only, handy on a computer that should only watch), only one switch at a time, or no firmware updates. The checks run in the app's core, so a turned-off change can't slip through any screen.
 
 ### 🔒 Optional app password
 Off by default. Turn it on in Settings and SwitchDesk asks for a password when it starts. The saved switch passwords can't be read without it, not even from the data folder. The window can also lock itself after some idle time.
@@ -175,7 +194,9 @@ cd switchdesk
 
 ### Staying up to date
 
-SwitchDesk checks GitHub for a newer release when it starts and every few hours after. When one is out, a yellow bar at the top of the window links to the download. **Settings → Check for updates** does the same on demand.
+SwitchDesk checks GitHub for a newer release when it starts and every few hours after. From 1.0.27 on it updates itself: the new version downloads in the background and is checked against the release's SHA-256 checksums, then **Restart** in the bar at the bottom puts it in place and opens SwitchDesk again. Your switches and settings stay, since they live in the data folder. Settings can turn the background download off, and **Check for updates** checks on demand.
+
+On macOS SwitchDesk has to sit in a folder it can write to, such as Applications. Run straight from Downloads, macOS starts it from a temporary place, and the bar offers the download instead.
 
 ### Releases
 
@@ -224,11 +245,12 @@ The interface is written in English. `frontend/dist/i18n.js` swaps in the chosen
 
 ```
 internal/sshx    SSH shell sessions (prompts, paging, escape codes, legacy ciphers) and SFTP/SCP uploads
-internal/aruba   command sets per family, output parsers, VLAN and port-access change builders
-internal/core    polling, problem rules, network map
+internal/aruba   command sets per family, output parsers, VLAN and port-access change builders, ACL reader
+internal/core    polling, problem rules, network map, ACL checks
 internal/store     inventory, encrypted credentials, snapshots, config copies
 internal/firmware  image library, version matching, built-in TFTP server
 internal/cxrest    firmware upload to AOS-CX over its REST API
+internal/pdfimg    the one-page PDF for a saved network map
 internal/instanton Instant On portal sign-in and reads
 internal/ionlocal  Instant On web interface sign-in and reads (local management)
 tools/i18n         collects the interface text into frontend/dist/i18n/en.json
@@ -252,6 +274,10 @@ Built by **Jaba Macharashvili**. More of my infra, homelab and hardware projects
 Thanks to [Arne Naessens](https://github.com/ArneNaessens) for mass VLAN editing, port access, the site filter, the disabled-port display and the `ntp server-name` fix, to [@JasonZhang0320](https://github.com/JasonZhang0320) for a long run of ideas and bug reports from multi-site networks, and to everyone who reports issues or helps translate.
 
 If SwitchDesk saves you time, a ⭐ on the repo helps others find it.
+
+## ❤️ Support
+
+SwitchDesk is free and stays that way. If it saves you or your team time, you can support its development on **[Patreon](https://www.patreon.com/jaba0x)**, also from **Donate** at the bottom of the app. Companies that want their logo here or priority help can reach me at jaba@clihero.com.
 
 SwitchDesk is released under the [MIT License](LICENSE). [Code signing policy](CODE_SIGNING_POLICY.md) · [Privacy policy](PRIVACY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
