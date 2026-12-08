@@ -316,25 +316,6 @@ func httpGet(url string, limit int64) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(resp.Body, limit))
 }
 
-func safeArchivePath(root, name string) (string, error) {
-	normalized := strings.ReplaceAll(name, "\\", "/")
-	if normalized == "" || strings.HasPrefix(normalized, "/") ||
-		filepath.IsAbs(name) || filepath.VolumeName(name) != "" {
-		return "", fmt.Errorf("unsafe path %q", name)
-	}
-	for _, part := range strings.Split(normalized, "/") {
-		if part == ".." {
-			return "", fmt.Errorf("unsafe path %q", name)
-		}
-	}
-	p := filepath.Join(root, filepath.FromSlash(normalized))
-	rel, err := filepath.Rel(root, p)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
-		return "", fmt.Errorf("unsafe path %q", name)
-	}
-	return p, nil
-}
-
 // unzip unpacks src into dst, keeping file modes and symlinks, and refusing
 // any path that would land outside dst.
 func unzip(src, dst string) error {
@@ -345,9 +326,15 @@ func unzip(src, dst string) error {
 	defer r.Close()
 	root, _ := filepath.Abs(dst)
 	for _, zf := range r.File {
-		p, err := safeArchivePath(root, zf.Name)
-		if err != nil {
-			return err
+		normalized := strings.ReplaceAll(zf.Name, "\\", "/")
+		if normalized == "" || strings.Contains(normalized, "..") ||
+			strings.HasPrefix(normalized, "/") || filepath.IsAbs(zf.Name) ||
+			filepath.VolumeName(zf.Name) != "" {
+			return fmt.Errorf("unsafe path %q", zf.Name)
+		}
+		p := filepath.Join(root, filepath.FromSlash(normalized))
+		if p != root && !strings.HasPrefix(p, root+string(os.PathSeparator)) {
+			return fmt.Errorf("unsafe path %q", zf.Name)
 		}
 		// nothing is written through a link unpacked earlier, so a link
 		// can't be used to step outside dst
@@ -371,13 +358,9 @@ func unzip(src, dst string) error {
 			t := string(target)
 			// links stay inside their own folder or below it: an app bundle
 			// needs no more (Versions/Current), and ".." could chain out
-			if filepath.IsAbs(t) || strings.HasPrefix(t, "/") || strings.HasPrefix(t, `\\`) || filepath.VolumeName(t) != "" {
+			if filepath.IsAbs(t) || strings.HasPrefix(t, "/") || strings.Contains(t, "..") ||
+				strings.HasPrefix(t, `\\`) || filepath.VolumeName(t) != "" {
 				return fmt.Errorf("unsafe link %q", zf.Name)
-			}
-			for _, part := range strings.FieldsFunc(t, func(r rune) bool { return r == '/' || r == '\\' }) {
-				if part == ".." {
-					return fmt.Errorf("unsafe link %q", zf.Name)
-				}
 			}
 			if abs := filepath.Join(filepath.Dir(p), t); abs != root && !strings.HasPrefix(abs, root+string(os.PathSeparator)) {
 				return fmt.Errorf("unsafe link %q", zf.Name)
