@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.29
+
+- **Network map:** phones and other devices that share one hostname are drawn separately when their MACs differ, instead of as one device linked to several switches ([#54](https://github.com/jaba0x/SwitchDesk/issues/54), thanks [@glepping](https://github.com/glepping)).
+
 ## 1.0.28
 
 - **Network map** opens again when the switches have no LLDP or CDP links between them. It failed with "topo.edges is not iterable" ([#55](https://github.com/jaba0x/SwitchDesk/issues/55), thanks [@weed-](https://github.com/weed-)).

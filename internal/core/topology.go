@@ -52,6 +52,7 @@ type switchInfo struct {
 func buildTopology(infos []switchInfo, layout map[string]store.Point, showEndpoints bool) Topology {
 	idx := map[string]string{}           // match key -> node id
 	extShort := map[string]string{}      // external node id -> its short name
+	extMACs := map[string][]string{}     // external node id -> the MACs it reported
 	macs := map[string]map[string]bool{} // node id -> MACs that switch is known by
 	nodes := map[string]*Node{}
 	for _, in := range infos {
@@ -151,17 +152,19 @@ func buildTopology(infos []switchInfo, layout map[string]store.Point, showEndpoi
 		short, macs := extIdentity(nb)
 		for _, m := range macs {
 			if id, ok := idx["extmac:"+m]; ok {
-				return extSeen(idx, extShort, id, short, macs, nb.MgmtIP), false
+				return extSeen(idx, extShort, extMACs, id, short, macs, nb.MgmtIP), false
 			}
 		}
+		// the same name with other MACs is another device: phones often
+		// share one hostname (issue #54)
 		if short != "" {
-			if id, ok := idx["extname:"+short]; ok {
-				return extSeen(idx, extShort, id, short, macs, nb.MgmtIP), false
+			if id, ok := idx["extname:"+short]; ok && !macsDiffer(extMACs[id], macs) {
+				return extSeen(idx, extShort, extMACs, id, short, macs, nb.MgmtIP), false
 			}
 		}
 		if nb.MgmtIP != "" {
-			if id, ok := idx["extip:"+nb.MgmtIP]; ok && (short == "" || extShort[id] == "" || extShort[id] == short) {
-				return extSeen(idx, extShort, id, short, macs, nb.MgmtIP), false
+			if id, ok := idx["extip:"+nb.MgmtIP]; ok && (short == "" || extShort[id] == "" || extShort[id] == short) && !macsDiffer(extMACs[id], macs) {
+				return extSeen(idx, extShort, extMACs, id, short, macs, nb.MgmtIP), false
 			}
 		}
 		key := ""
@@ -175,7 +178,7 @@ func buildTopology(infos []switchInfo, layout map[string]store.Point, showEndpoi
 		default:
 			return "", false
 		}
-		return extSeen(idx, extShort, key, short, macs, nb.MgmtIP), false
+		return extSeen(idx, extShort, extMACs, key, short, macs, nb.MgmtIP), false
 	}
 
 	edges := map[string]*Edge{}
@@ -339,10 +342,13 @@ func extIdentity(nb aruba.Neighbor) (string, []string) {
 }
 
 // extSeen records the ways an outside device can be found again, and returns its id.
-func extSeen(idx, short map[string]string, id, name string, macs []string, ip string) string {
+func extSeen(idx, short map[string]string, known map[string][]string, id, name string, macs []string, ip string) string {
 	for _, m := range macs {
 		if _, ok := idx["extmac:"+m]; !ok {
 			idx["extmac:"+m] = id
+		}
+		if !contains(known[id], m) {
+			known[id] = append(known[id], m)
 		}
 	}
 	if name != "" {
@@ -359,6 +365,19 @@ func extSeen(idx, short map[string]string, id, name string, macs []string, ip st
 		}
 	}
 	return id
+}
+
+// macsDiffer reports whether both sides know MACs and none of them match.
+func macsDiffer(a, b []string) bool {
+	if len(a) == 0 || len(b) == 0 {
+		return false
+	}
+	for _, m := range b {
+		if contains(a, m) {
+			return false
+		}
+	}
+	return true
 }
 
 func classify(nb aruba.Neighbor) string {

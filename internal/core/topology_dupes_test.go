@@ -59,3 +59,28 @@ func TestTopologyWithoutLinks(t *testing.T) {
 		t.Fatalf("empty: %s", b)
 	}
 }
+
+// Issue #54: phones that share one hostname are separate devices when their
+// MACs differ, even when two switches see them.
+func TestTopologyKeepsSameNamedPhonesApart(t *testing.T) {
+	a := store.Switch{ID: "a", Host: "10.0.0.1"}
+	b := store.Switch{ID: "b", Host: "10.0.0.2"}
+	phone := func(port, mac string) aruba.Neighbor {
+		return aruba.Neighbor{Protocol: "lldp", LocalPort: port, SysName: "Yealink-T46U", ChassisID: mac, Capabilities: "Bridge, Telephone"}
+	}
+	aSnap := &aruba.Snapshot{Family: aruba.FamilyAOSS, Facts: aruba.Facts{Hostname: "sw-a"}, Neighbors: []aruba.Neighbor{
+		phone("1", "80:5e:c0:00:00:01"), phone("2", "80:5e:c0:00:00:02"),
+		{Protocol: "cdp", LocalPort: "1", SysName: "Yealink-T46U"}, // the first phone over CDP, no MAC: still one device
+	}}
+	bSnap := &aruba.Snapshot{Family: aruba.FamilyAOSS, Facts: aruba.Facts{Hostname: "sw-b"}, Neighbors: []aruba.Neighbor{phone("5", "80:5e:c0:00:00:03")}}
+	topo := buildTopology([]switchInfo{{sw: a, snap: aSnap}, {sw: b, snap: bSnap}}, nil, true)
+	phones := 0
+	for _, n := range topo.Nodes {
+		if n.Label == "Yealink-T46U" {
+			phones++
+		}
+	}
+	if phones != 3 || len(topo.Edges) != 3 {
+		t.Fatalf("nodes %+v edges %+v", topo.Nodes, topo.Edges)
+	}
+}
