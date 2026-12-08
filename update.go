@@ -316,6 +316,25 @@ func httpGet(url string, limit int64) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(resp.Body, limit))
 }
 
+func safeArchivePath(root, name string) (string, error) {
+	normalized := strings.ReplaceAll(name, "\\", "/")
+	if normalized == "" || strings.HasPrefix(normalized, "/") ||
+		filepath.IsAbs(name) || filepath.VolumeName(name) != "" {
+		return "", fmt.Errorf("unsafe path %q", name)
+	}
+	for _, part := range strings.Split(normalized, "/") {
+		if part == ".." {
+			return "", fmt.Errorf("unsafe path %q", name)
+		}
+	}
+	p := filepath.Join(root, filepath.FromSlash(normalized))
+	rel, err := filepath.Rel(root, p)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
+		return "", fmt.Errorf("unsafe path %q", name)
+	}
+	return p, nil
+}
+
 // unzip unpacks src into dst, keeping file modes and symlinks, and refusing
 // any path that would land outside dst.
 func unzip(src, dst string) error {
@@ -326,9 +345,9 @@ func unzip(src, dst string) error {
 	defer r.Close()
 	root, _ := filepath.Abs(dst)
 	for _, zf := range r.File {
-		p := filepath.Join(root, filepath.FromSlash(zf.Name))
-		if p != root && !strings.HasPrefix(p, root+string(os.PathSeparator)) {
-			return fmt.Errorf("unsafe path %q", zf.Name)
+		p, err := safeArchivePath(root, zf.Name)
+		if err != nil {
+			return err
 		}
 		// nothing is written through a link unpacked earlier, so a link
 		// can't be used to step outside dst

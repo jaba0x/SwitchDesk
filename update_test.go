@@ -61,6 +61,8 @@ func TestUnzipUpdate(t *testing.T) {
 	}{
 		{map[string]string{"../evil": "x"}, [2]string{}},
 		{map[string]string{"a/../../evil": "x"}, [2]string{}},
+		{map[string]string{`a\..\evil`: "x"}, [2]string{}},
+		{map[string]string{"/tmp/evil": "x"}, [2]string{}},
 		{nil, [2]string{"SwitchDesk.app/l", "/etc"}},
 		{nil, [2]string{"SwitchDesk.app/l", "../../.."}},
 		{nil, [2]string{"SwitchDesk.app/l", "a/../b"}},
