@@ -318,6 +318,78 @@ func httpGet(url string, limit int64) ([]byte, error) {
 
 // unzip unpacks src into dst, keeping file modes and symlinks, and refusing
 // any path that would land outside dst.
+func resolvedWithin(root, candidate string) (bool, error) {
+	candidate, err := filepath.Abs(candidate)
+	if err != nil {
+		return false, err
+	}
+
+	var missing []string
+	for current := candidate; ; {
+		resolved, err := filepath.EvalSymlinks(current)
+		if err == nil {
+			for i := len(missing) - 1; i >= 0; i-- {
+				resolved = filepath.Join(resolved, missing[i])
+			}
+			rel, err := filepath.Rel(root, resolved)
+			if err != nil {
+				return false, err
+			}
+			return rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator)) && !filepath.IsAbs(rel), nil
+		}
+		if !os.IsNotExist(err) {
+			return false, err
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return false, err
+		}
+		missing = append(missing, filepath.Base(current))
+		current = parent
+	}
+}
+
+func resolvedLinkTarget(root, linkDir, target string) (bool, error) {
+	if err := os.MkdirAll(linkDir, 0o755); err != nil {
+		return false, err
+	}
+	current, err := filepath.EvalSymlinks(linkDir)
+	if err != nil {
+		return false, err
+	}
+
+	for _, component := range strings.FieldsFunc(filepath.FromSlash(target), func(r rune) bool {
+		return r == rune(os.PathSeparator)
+	}) {
+		switch component {
+		case "", ".":
+			continue
+		case "..":
+			current = filepath.Dir(current)
+		default:
+			current = filepath.Join(current, component)
+			info, err := os.Lstat(current)
+			if err == nil && info.Mode()&os.ModeSymlink != 0 {
+				current, err = filepath.EvalSymlinks(current)
+				if err != nil {
+					return false, err
+				}
+			} else if err != nil && !os.IsNotExist(err) {
+				return false, err
+			}
+		}
+
+		inside, err := resolvedWithin(root, current)
+		if err != nil {
+			return false, err
+		}
+		if !inside {
+			return false, nil
+		}
+	}
+	return resolvedWithin(root, current)
+}
+
 func unzip(src, dst string) error {
 	r, err := zip.OpenReader(src)
 	if err != nil {
@@ -325,9 +397,23 @@ func unzip(src, dst string) error {
 	}
 	defer r.Close()
 	root, _ := filepath.Abs(dst)
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return err
+	}
+	rootReal, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return err
+	}
 	for _, zf := range r.File {
 		p := filepath.Join(root, filepath.FromSlash(zf.Name))
 		if p != root && !strings.HasPrefix(p, root+string(os.PathSeparator)) {
+			return fmt.Errorf("unsafe path %q", zf.Name)
+		}
+		inside, err := resolvedWithin(rootReal, p)
+		if err != nil {
+			return fmt.Errorf("unsafe path %q: %w", zf.Name, err)
+		}
+		if !inside {
 			return fmt.Errorf("unsafe path %q", zf.Name)
 		}
 		mode := zf.Mode()
@@ -348,7 +434,11 @@ func unzip(src, dst string) error {
 			if filepath.IsAbs(t) {
 				return fmt.Errorf("unsafe link %q", zf.Name)
 			}
-			if abs := filepath.Join(filepath.Dir(p), t); abs != root && !strings.HasPrefix(abs, root+string(os.PathSeparator)) {
+			inside, err := resolvedLinkTarget(rootReal, filepath.Dir(p), t)
+			if err != nil {
+				return fmt.Errorf("unsafe link %q: %w", zf.Name, err)
+			}
+			if !inside {
 				return fmt.Errorf("unsafe link %q", zf.Name)
 			}
 			os.MkdirAll(filepath.Dir(p), 0o755)

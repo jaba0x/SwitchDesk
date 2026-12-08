@@ -69,6 +69,36 @@ func TestUnzipUpdate(t *testing.T) {
 			t.Errorf("unpacked %v %v", bad.files, bad.link)
 		}
 	}
+
+	pivot := filepath.Join(dir, "pivot.zip")
+	f, err := os.Create(pivot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := zip.NewWriter(f)
+	for _, link := range [][2]string{
+		{"subdir/parent", ".."},
+		{"escape", "subdir/parent/../../evil"},
+	} {
+		h := &zip.FileHeader{Name: link[0]}
+		h.SetMode(os.ModeSymlink | 0o777)
+		fw, err := w.CreateHeader(h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fw.Write([]byte(link[1])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := unzip(pivot, filepath.Join(dir, "pivotout")); err == nil {
+		t.Fatal("unpacked symlink chain escaping the destination")
+	}
 	if _, err := os.Stat(filepath.Join(dir, "evil")); err == nil {
 		t.Fatal("wrote outside")
 	}
