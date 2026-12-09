@@ -30,7 +30,7 @@ const codeCalls = new Set(["call", "$", "$$", "querySelector", "querySelectorAll
 
 const keys = new Map(); // key -> first place it was seen
 const add = (s, where, text) => {
-  s = s.replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&[lg]t;/g, "");
+  s = s.replace(/&nbsp;/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&[lg]t;/g, "").replace(/&amp;/g, "&");
   s = s.replace(/\s+/g, " ").trim();
   if (/^(#|__)/.test(s)) return; // element ids, internal values
   if (/^(use strict|var\(|rgba?\(|[a-z-]+:[^\s]|[A-Za-z]+\(.*\)$)/.test(s)) return; // code and css
@@ -68,7 +68,7 @@ function fromMarkup(s, where) {
     // renumber the placeholders inside this piece from {0}
     let n = 0;
     const map = {};
-    add(piece.replace(/\{(\d+)\}/g, (_, i) => `{${i in map ? map[i] : (map[i] = n++)}}`).replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"'), where, hadTags);
+    add(piece.replace(/\{(\d+)\}/g, (_, i) => `{${i in map ? map[i] : (map[i] = n++)}}`).replace(/&nbsp;/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&"), where, hadTags);
   }
 }
 
