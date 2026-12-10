@@ -3390,7 +3390,7 @@ function sayUpdated() {
 // showError puts an error on the page instead of leaving it blank, with the
 // details to copy into a GitHub issue.
 function showError(where, e) {
-  console.error(where, e);
+  console.error("%s", String(where), e);
   const msg = `${where}: ${e?.message || e}${e?.stack ? "\n\n" + e.stack : ""}\n\nSwitchDesk ${S.version || ""} · ${navigator.userAgent}`;
   const box = document.createElement("div");
   box.className = "page";
