@@ -205,7 +205,7 @@ func (c *Client) shareCookies() {
 	root, _ := url.Parse(c.root() + "/")
 	var out []*http.Cookie
 	for _, k := range c.HTTP.Jar.Cookies(login) {
-		out = append(out, &http.Cookie{Name: k.Name, Value: k.Value, Path: "/"})
+		out = append(out, &http.Cookie{Name: k.Name, Value: k.Value, Path: "/", Secure: k.Secure, HttpOnly: k.HttpOnly, SameSite: k.SameSite})
 	}
 	if len(out) > 0 {
 		c.HTTP.Jar.SetCookies(root, out)
