@@ -147,7 +147,7 @@ func (s *Switch) login(w http.ResponseWriter, r *http.Request) {
 	} else if s.CookiePath != "" {
 		path = s.CookiePath
 	}
-	http.SetCookie(w, &http.Cookie{Name: "session", Value: id, Path: path, HttpOnly: true})
+	http.SetCookie(w, &http.Cookie{Name: "session", Value: id, Path: path, HttpOnly: true, Secure: true})
 	status("0")
 }
 
