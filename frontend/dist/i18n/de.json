@@ -1372,6 +1372,12 @@
     "Updating to {0}…": "Aktualisierung auf {0}…",
     "Version {0} is available. It shows in the bar at the bottom.": "Version {0} ist verfügbar. Sie erscheint in der Leiste unten.",
     "What's new": "Was ist neu",
-    "Your switches and settings came along.": "Ihre Switches und Einstellungen sind mitgekommen."
+    "Your switches and settings came along.": "Ihre Switches und Einstellungen sind mitgekommen.",
+    "Keep {0}: it's the strongest of its kind this firmware offers, and SSH stops working without it.": "Behalten Sie {0}: Es ist das stärkste seiner Art, das diese Firmware bietet, und ohne es funktioniert SSH nicht mehr.",
+    "Leave it on, or SSH stops working; newer firmware, where available, brings stronger ones.": "Lassen Sie es eingeschaltet, sonst funktioniert SSH nicht mehr; neuere Firmware bringt, wo verfügbar, stärkere mit.",
+    "port {0} takes connections but says nothing": "Port {0} nimmt Verbindungen an, antwortet aber nicht",
+    "SSH uses the best algorithms this firmware has": "SSH nutzt die besten Algorithmen dieser Firmware",
+    "The SSH server still relies on {0}, which is dated, but this firmware offers nothing stronger of that kind.": "Der SSH-Server nutzt noch {0}. Das ist veraltet, aber diese Firmware bietet nichts Stärkeres dieser Art.",
+    "The SSH server still relies on {0}, which is dated, but this firmware offers nothing stronger of that kind. Leave it on, or SSH stops working; newer firmware, where available, brings stronger ones.": "Der SSH-Server nutzt noch {0}. Das ist veraltet, aber diese Firmware bietet nichts Stärkeres dieser Art. Lassen Sie es eingeschaltet, sonst funktioniert SSH nicht mehr; neuere Firmware bringt, wo verfügbar, stärkere mit."
   }
 }

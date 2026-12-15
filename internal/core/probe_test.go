@@ -1,6 +1,7 @@
 package core
 
 import (
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -119,6 +120,38 @@ func TestHTTPOnlyRedirectsLenient(t *testing.T) {
 	} {
 		if got := httpOnlyRedirects(raw); got != want {
 			t.Errorf("%q: %v, want %v", raw, got, want)
+		}
+	}
+}
+
+// Issue #18 once more: a port 80 that takes the connection but answers
+// nothing isn't counted as plain HTTP; the config decides.
+func TestHTTPSilentPortFollowsConfig(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() { io.Copy(io.Discard, c) }() // reads, never answers
+		}
+	}()
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	probeTimeout = 200 * time.Millisecond
+	defer func() { probeTimeout = 3 * time.Second }()
+	old := httpPortNum
+	defer func() { httpPortNum = old }()
+	httpPortNum = port
+	for _, cfgPlain := range []bool{false, true} {
+		snap := aruba.Snapshot{Family: aruba.FamilyAOSS, Security: aruba.Security{HTTPPlain: cfgPlain}}
+		applyPortProbes(&snap, "127.0.0.1")
+		if snap.Security.HTTPPlain != cfgPlain || snap.Security.HTTPPort != "silent" || snap.Raw["HTTP probe (port 80)"] == "" {
+			t.Fatalf("config %v: %+v %v", cfgPlain, snap.Security, snap.Raw)
 		}
 	}
 }

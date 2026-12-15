@@ -165,12 +165,19 @@ func evaluate(sw store.Switch, st *Status, snap *aruba.Snapshot, set store.Setti
 	if sec.SNMPDefault && !set.IgnoreSNMP {
 		add(Critical, "Security", "Default SNMP community in use", "Community \"public\" or \"private\" is configured.")
 	}
-	if weak := aruba.WeakSSH(sec); len(weak) > 0 {
+	weak, keep := aruba.SSHWeakness(sec)
+	if len(weak) > 0 {
 		fix := "On AOS-S, restrict them with ip ssh cipher and ip ssh mac."
 		if snap.Family == aruba.FamilyAOSCX {
 			fix = "On AOS-CX, restrict them with ssh ciphers, ssh macs and ssh key-exchange-algorithms."
 		}
+		if len(keep) > 0 {
+			fix += fmt.Sprintf(" Keep %s: it's the strongest of its kind this firmware offers, and SSH stops working without it.", strings.Join(keep, ", "))
+		}
 		add(Warning, "Security", "Outdated SSH algorithms enabled", "The SSH server still offers "+strings.Join(weak, ", ")+". "+fix)
+	} else if len(keep) > 0 {
+		// nothing stronger to switch to: a note, not something to fix (issue #59)
+		add(Info, "Security", "SSH uses the best algorithms this firmware has", fmt.Sprintf("The SSH server still relies on %s, which is dated, but this firmware offers nothing stronger of that kind. Leave it on, or SSH stops working; newer firmware, where available, brings stronger ones.", strings.Join(keep, ", ")))
 	}
 	if snap.RunningConfig != "" {
 		// No time zone line means UTC. That's only worth a note when this

@@ -42,28 +42,46 @@ func probeHTTP(host, port string) (string, string) {
 	if st != "open" {
 		return st, ""
 	}
+	// A busy switch can take its time, or drop the first try (issue #18:
+	// one of two identical switches answered nothing). Ask twice before
+	// deciding that port 80 says nothing at all.
+	for try := 0; try < 2; try++ {
+		if try > 0 {
+			time.Sleep(time.Second)
+		}
+		raw := httpGET(host, port)
+		if strings.TrimSpace(raw) == "" {
+			continue
+		}
+		if httpOnlyRedirects(raw) {
+			return "redirect", raw
+		}
+		return "open", raw
+	}
+	return "silent", "(port 80 took the connection but sent nothing back, twice)"
+}
+
+// httpGET sends a plain GET / and returns whatever comes back.
+func httpGET(host, port string) string {
 	c, err := net.DialTimeout("tcp", net.JoinHostPort(host, port), probeTimeout)
 	if err != nil {
-		return st, ""
+		return ""
 	}
 	defer c.Close()
-	c.SetDeadline(time.Now().Add(probeTimeout))
+	c.SetDeadline(time.Now().Add(2 * probeTimeout))
 	hostHdr := host
 	if strings.Contains(host, ":") {
 		hostHdr = "[" + host + "]"
 	}
 	if _, err := io.WriteString(c, "GET / HTTP/1.1\r\nHost: "+hostHdr+"\r\nUser-Agent: SwitchDesk\r\nAccept: */*\r\nConnection: close\r\n\r\n"); err != nil {
-		return st, ""
+		return ""
 	}
 	// Read the answer as plain text instead of with net/http: the small web
 	// servers on switches don't always follow HTTP to the letter (bare line
 	// feeds, odd header spacing), and newer Go versions reject such answers,
 	// which brought the false warning of issue #18 back.
 	raw, _ := io.ReadAll(io.LimitReader(c, 16<<10))
-	if httpOnlyRedirects(string(raw)) {
-		return "redirect", string(raw)
-	}
-	return st, string(raw)
+	return string(raw)
 }
 
 var (
@@ -125,7 +143,10 @@ func applyPortProbes(s *aruba.Snapshot, host string) {
 		s.Raw["HTTP probe (port 80)"] = answer
 	}
 	s.Security.TelnetEnabled = telnet == "open"
-	if s.Family == aruba.FamilyAOSS {
+	if s.Family == aruba.FamilyAOSS && web != "silent" {
+		// a page on port 80 is plain HTTP whatever the config says, and
+		// nothing listening is none; a port that takes the connection but
+		// says nothing leaves the config's word standing
 		s.Security.HTTPPlain = web == "open"
 	}
 }

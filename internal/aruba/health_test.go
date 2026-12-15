@@ -38,6 +38,20 @@ func TestSSHAlgorithms(t *testing.T) {
 	}
 }
 
+// Issue #59: on K.16.02 hmac-sha1 is the strongest MAC, so only the weaker
+// ones may go, and hmac-sha1 is kept with a note.
+func TestSSHWeaknessOldFirmware(t *testing.T) {
+	sec := Security{SSHCiphers: []string{"aes256-ctr", "aes128-cbc", "3des-cbc"}, SSHMACs: []string{"hmac-sha1-96", "hmac-md5", "hmac-sha1", "hmac-md5-96"}}
+	remove, keep := SSHWeakness(sec)
+	if !reflect.DeepEqual(remove, []string{"aes128-cbc", "3des-cbc", "hmac-sha1-96", "hmac-md5", "hmac-md5-96"}) || !reflect.DeepEqual(keep, []string{"hmac-sha1"}) {
+		t.Fatalf("remove %v keep %v", remove, keep)
+	}
+	remove, keep = SSHWeakness(Security{SSHMACs: []string{"hmac-sha1"}})
+	if len(remove) != 0 || !reflect.DeepEqual(keep, []string{"hmac-sha1"}) {
+		t.Fatalf("only sha1: %v %v", remove, keep)
+	}
+}
+
 func TestLogEvents(t *testing.T) {
 	logs := []LogLine{
 		{Severity: "W", Text: "W 01/02/24 10:00:00 00000 auth: Invalid user name/password on SSH session User 'manager' is trying to login from 10.0.0.5"},

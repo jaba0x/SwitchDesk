@@ -51,29 +51,74 @@ func ParseSSHAlgorithms(out string) (ciphers, macs, kex []string) {
 	return
 }
 
-// WeakSSH lists the offered algorithms that are considered outdated:
-// CBC-mode and legacy ciphers, MD5 and SHA-1 MACs, and SHA-1 key exchange.
+// SSH algorithms in three grades: 2 current, 1 dated but the best some old
+// firmware has (hmac-sha1, aes-cbc, diffie-hellman-group14-sha1), 0 broken.
+func cipherGrade(c string) int {
+	l := strings.ToLower(c)
+	switch {
+	case strings.Contains(l, "3des") || strings.Contains(l, "arcfour") || strings.Contains(l, "blowfish") || strings.Contains(l, "cast128") || strings.Contains(l, "rc4") || strings.Contains(l, "des-cbc"):
+		return 0
+	case strings.Contains(l, "cbc"):
+		return 1
+	}
+	return 2
+}
+
+func macGrade(m string) int {
+	l := strings.ToLower(m)
+	switch {
+	case strings.Contains(l, "md5") || strings.HasSuffix(l, "-96"):
+		return 0
+	case strings.Contains(l, "sha1"):
+		return 1
+	}
+	return 2
+}
+
+func kexGrade(k string) int {
+	l := strings.ToLower(k)
+	switch {
+	case strings.Contains(l, "group1-") || strings.Contains(l, "group-exchange-sha1"):
+		return 0
+	case strings.HasSuffix(l, "sha1"):
+		return 1
+	}
+	return 2
+}
+
+// SSHWeakness sorts the outdated algorithms the SSH server offers. Remove
+// are the ones that can go because the switch offers something stronger of
+// the same kind. Keep are outdated but the strongest of their kind this
+// firmware has: taking them away would leave SSH without a choice and lock
+// everyone out (issue #59: hmac-sha1 on K.16.02).
+func SSHWeakness(sec Security) (remove, keep []string) {
+	sort := func(list []string, grade func(string) int) {
+		best := -1
+		for _, a := range list {
+			if g := grade(a); g > best {
+				best = g
+			}
+		}
+		for _, a := range list {
+			switch g := grade(a); {
+			case g == 2:
+			case g < best:
+				remove = append(remove, a)
+			default:
+				keep = append(keep, a)
+			}
+		}
+	}
+	sort(sec.SSHCiphers, cipherGrade)
+	sort(sec.SSHMACs, macGrade)
+	sort(sec.SSHKex, kexGrade)
+	return
+}
+
+// WeakSSH lists the outdated algorithms that can be turned off safely.
 func WeakSSH(sec Security) []string {
-	var weak []string
-	for _, c := range sec.SSHCiphers {
-		l := strings.ToLower(c)
-		if strings.Contains(l, "cbc") || strings.Contains(l, "3des") || strings.Contains(l, "arcfour") || strings.Contains(l, "blowfish") || strings.Contains(l, "cast128") || strings.Contains(l, "rc4") {
-			weak = append(weak, c)
-		}
-	}
-	for _, m := range sec.SSHMACs {
-		l := strings.ToLower(m)
-		if strings.Contains(l, "md5") || strings.Contains(l, "sha1") || strings.HasSuffix(l, "-96") {
-			weak = append(weak, m)
-		}
-	}
-	for _, k := range sec.SSHKex {
-		l := strings.ToLower(k)
-		if strings.HasSuffix(l, "sha1") || strings.Contains(l, "group1-") {
-			weak = append(weak, k)
-		}
-	}
-	return weak
+	remove, _ := SSHWeakness(sec)
+	return remove
 }
 
 // ---------- events in the log ----------

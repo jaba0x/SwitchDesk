@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.30
+
+- **SSH algorithms:** SwitchDesk only suggests turning off an outdated algorithm when the switch offers something stronger of the same kind. When hmac-sha1 is the best MAC a firmware has, as on K.16.02, it says to keep it, since SSH stops working without it, and shows a note instead of a warning ([#59](https://github.com/jaba0x/SwitchDesk/issues/59), thanks [@mattgrimley](https://github.com/mattgrimley)).
+- **Plain HTTP warning:** when port 80 takes the connection but answers nothing, SwitchDesk asks a second time, and if it still hears nothing it goes by the config (`no web-management plaintext`) instead of warning. What port 80 said, or that it said nothing, is always in Raw output under *HTTP probe (port 80)* ([#18](https://github.com/jaba0x/SwitchDesk/issues/18)).
+
 ## 1.0.29
 
 - **Network map:** phones and other devices that share one hostname are drawn separately when their MACs differ, instead of as one device linked to several switches ([#54](https://github.com/jaba0x/SwitchDesk/issues/54), thanks [@glepping](https://github.com/glepping)).
