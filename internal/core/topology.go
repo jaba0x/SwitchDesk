@@ -152,7 +152,8 @@ func buildTopology(infos []switchInfo, layout map[string]store.Point, showEndpoi
 		kind := classify(nb)
 		// a phone, PC or access point hangs off one port; its LLDP port ID is
 		// often its own MAC, which tells phones that share a hostname apart
-		endpoint := kind == "phone" || kind == "host" || kind == "ap"
+		// (a device that says nothing about itself isn't assumed to be one)
+		endpoint := kind == "phone" || kind == "ap" || strings.Contains(strings.ToLower(nb.Capabilities), "station")
 		if endpoint {
 			if m := aruba.NormMAC(nb.PortID); m != "" && !contains(macs, m) {
 				macs = append(macs, m)
