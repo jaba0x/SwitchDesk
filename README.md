@@ -183,7 +183,7 @@ Get `SwitchDesk-…-windows-x64.zip`, unzip it and run `SwitchDesk.exe`. If Smar
 
 ### Build it yourself
 
-With Go 1.23+ installed (on a Mac also the Xcode command line tools):
+With Go 1.26+ installed (on a Mac also the Xcode command line tools):
 
 ```sh
 git clone https://github.com/jaba0x/SwitchDesk.git

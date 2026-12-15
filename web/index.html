@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SwitchDesk: desktop app for Aruba switches, for Mac and Windows</title>
-<meta name="description" content="Free desktop app for Aruba AOS-CX, AOS-S/ProCurve and Instant On switches. Dashboard, problem checks, VLANs, network map from LLDP and CDP, and firmware updates. SSH only, nothing leaves your computer.">
+<meta name="description" content="Free desktop app for Aruba AOS-CX, AOS-S/ProCurve and Instant On switches. Dashboard, problem checks, VLANs, access lists, network map from LLDP and CDP, and firmware updates. SSH only, nothing leaves your computer.">
 <meta property="og:title" content="SwitchDesk: every Aruba switch on one desk">
 <meta property="og:description" content="Free desktop app for Aruba switches. SSH only, macOS and Windows.">
 <meta property="og:image" content="https://jaba0x.github.io/SwitchDesk/img/dashboard.webp">
@@ -52,7 +52,7 @@
       <span class="dim">On</span> one desk<span class="dim">.</span>
     </h1>
     <p class="hero-sub"><span class="dim">…because forty</span> terminal tabs <span class="dim">aren't a</span> dashboard.</p>
-    <p class="lead">SwitchDesk logs in to your AOS-CX, AOS-S and Instant On switches over SSH and shows what's down, what's misconfigured and how it's all cabled. VLANs, a live network map and firmware updates included.</p>
+    <p class="lead">SwitchDesk logs in to your AOS-CX, AOS-S and Instant On switches over SSH and shows what's down, what's misconfigured and how it's all cabled. VLANs, access lists, a live network map and firmware updates included.</p>
     <div class="cta">
       <a class="btn btn-light" data-dl="mac" href="https://github.com/jaba0x/SwitchDesk/releases/latest">
         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2.1-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.2.7-3 1.6-.6.7-1.2 1.9-1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg>
@@ -90,6 +90,7 @@
     <li><b>Search that combines.</b> <code>acc offline</code> finds offline access switches. Press <code>/</code> to jump there.</li>
     <li><b>Bulk actions.</b> Tick switches to collect, update, disable or delete them together.</li>
     <li><b>Add many at once.</b> One address per line, <code>name, address</code> pairs, or ranges like <code>10.0.1.20-10.0.1.40</code>.</li>
+    <li><b>Export.</b> The list as a CSV file for Excel or your inventory system.</li>
   </ul>
 </section>
 
@@ -101,10 +102,10 @@
   <div class="checks">
     <div class="check"><b class="tag crit">Reachability</b><p>Switch offline, SSH login failing, SSH host key changed since the last connect.</p></div>
     <div class="check"><b class="tag crit">Spanning tree</b><p>STP disabled, topology changes since the last check, a root chosen by default priority, more than one root in the network.</p></div>
-    <div class="check"><b class="tag crit">Security</b><p>Telnet on, plain HTTP management, the default SNMP community, no manager password.</p></div>
+    <div class="check"><b class="tag crit">Security</b><p>Telnet on, plain HTTP management, the default SNMP community, no manager password, outdated SSH algorithms that something stronger can replace.</p></div>
     <div class="check"><b class="tag warn">Management</b><p>No NTP, no syslog, only local accounts, unsaved config waiting to be lost on reboot.</p></div>
     <div class="check"><b class="tag warn">Hardware</b><p>Fan, power supply and temperature faults, high CPU or memory.</p></div>
-    <div class="check"><b class="tag info">Logs</b><p>Major and error events from the recent log, so a flapping port doesn't hide in a buffer.</p></div>
+    <div class="check"><b class="tag info">Logs</b><p>Failed logins, flapping ports, and major and error events from the recent log, so nothing hides in a buffer.</p></div>
   </div>
 </section>
 
@@ -112,7 +113,7 @@
 <section class="feature">
   <p class="eyebrow">03 / Switch detail</p>
   <h2>Everything a switch knows, <span class="dim">without the CLI.</span></h2>
-  <p class="body">System facts, a management access checklist, spanning tree with port roles and states, ports, VLANs, LLDP and CDP neighbors, logs and the running config. A small console runs <code>show</code>, <code>ping</code> and <code>traceroute</code>, and nothing else.</p>
+  <p class="body">System facts, a management access checklist, spanning tree with port roles and states, ports with names you can edit, VLANs, port access, ACLs, LLDP and CDP neighbors, logs and the running config. A small console runs <code>show</code>, <code>ping</code> and <code>traceroute</code>, and nothing else.</p>
   <div class="shot"><img src="img/switch-overview.webp" loading="lazy" width="1440" height="880" alt="Switch page with problems, system facts, management access and spanning tree"></div>
   <div class="trio">
     <figure><img src="img/switch-stp.webp" loading="lazy" width="1440" height="880" alt="Spanning tree tab"><figcaption>Spanning tree</figcaption></figure>
@@ -136,17 +137,38 @@
   </ul>
 </section>
 
-<!-- ================= 05 map ================= -->
+<!-- ================= 05 acls ================= -->
 <section class="feature">
-  <p class="eyebrow">05 / Network map</p>
+  <p class="eyebrow">05 / Access lists</p>
+  <h2>Can it get through? <span class="dim">Ask the ACLs.</span></h2>
+  <p class="body">Every IPv4 access list on AOS-S and AOS-CX, read from the running config: its rules, where it's applied, and the rules worth a second look. Enter two addresses and a port, and SwitchDesk follows the connection through the lists both ways and shows the rule that lets it through or stops it.</p>
+  <div class="duo">
+    <figure><img src="img/acls.webp" loading="lazy" width="1440" height="880" alt="Can it get through: a connection followed through the ACLs in both directions"><figcaption>Can it get through?</figcaption></figure>
+    <figure><img src="img/switch-acls.webp" loading="lazy" width="1440" height="880" alt="ACLs tab of a switch with its rules and findings"><figcaption>A switch's lists</figcaption></figure>
+  </div>
+  <ul class="points">
+    <li><b>Rules that never match.</b> An earlier rule already catches them, so they do nothing until they're moved up.</li>
+    <li><b>Lists that drifted.</b> The same name with different rules on different switches.</li>
+    <li><b>Honest about firewalls.</b> Where traffic leaves your switches, it says so instead of guessing.</li>
+  </ul>
+</section>
+
+<!-- ================= 06 map ================= -->
+<section class="feature">
+  <p class="eyebrow">06 / Network map</p>
   <h2>A map that <span class="dim">draws itself.</span></h2>
   <p class="body">Built from LLDP and CDP and laid out top-down from the spanning-tree root. Blocked links are dashed amber, down links red. Firewalls, access points and unmanaged switches get their own shapes. Drag things around and the layout is kept.</p>
-  <div class="shot"><img src="img/map.webp" loading="lazy" width="1440" height="880" alt="Network map with the spanning-tree root on top, a blocked link in amber and a down link in red"></div>
+  <div class="shot"><img src="img/map.webp" loading="lazy" width="1440" height="880" alt="Network map laid out as a tree from the spanning-tree root"></div>
+  <ul class="points">
+    <li><b>Layouts.</b> A tree from the top down or from left to right, or a circle.</li>
+    <li><b>Save it.</b> The whole map as a PDF or PNG, with the port numbers on every link.</li>
+    <li><b>One device, one node.</b> A device that LLDP and CDP name differently, or several switches see, is drawn once.</li>
+  </ul>
 </section>
 
 <!-- ================= 06 firmware ================= -->
 <section class="feature">
-  <p class="eyebrow">06 / Firmware</p>
+  <p class="eyebrow">07 / Firmware</p>
   <h2>Firmware updates <span class="dim">that check their own work.</span></h2>
   <p class="body">See which switches have something newer in your firmware library, then update one or many. The image goes into the spare bank, the switch reboots, and SwitchDesk confirms it came back on the new version. Or let it run on its own inside a maintenance window.</p>
   <div class="shot"><img src="img/firmware.webp" loading="lazy" width="1440" height="880" alt="Firmware page with available updates, running jobs and the image library"></div>
@@ -159,15 +181,26 @@
 
 <!-- ================= 07 config ================= -->
 <section class="feature">
-  <p class="eyebrow">07 / Config history</p>
+  <p class="eyebrow">08 / Config history</p>
   <h2>What changed overnight? <span class="dim">Compare it.</span></h2>
   <p class="body">A copy of the running config is saved every time it changes. Pick any two and see them side by side.</p>
   <div class="shot"><img src="img/config-compare.webp" loading="lazy" width="1440" height="880" alt="Two saved configs compared side by side"></div>
 </section>
 
-<!-- ================= 08 data ================= -->
+<!-- ================= 09 safety and updates ================= -->
 <section class="feature">
-  <p class="eyebrow">08 / Your data</p>
+  <p class="eyebrow">09 / Safety and updates</p>
+  <h2>Read-only when you want it. <span class="dim">Up to date without the hunt.</span></h2>
+  <p class="body">Settings → Safety decides what SwitchDesk may change: nothing at all, one switch at a time, or no firmware. New versions of SwitchDesk download in the background, are checked against the release's checksums, and one restart from the bar at the bottom finishes the update.</p>
+  <div class="duo">
+    <figure><img src="img/safety.webp" loading="lazy" width="1440" height="880" alt="Safety switches in Settings"><figcaption>Safety switches</figcaption></figure>
+    <figure><img src="img/update.webp" loading="lazy" width="1440" height="880" alt="A new version ready in the bar at the bottom, with a card to restart"><figcaption>Update ready</figcaption></figure>
+  </div>
+</section>
+
+<!-- ================= 10 data ================= -->
+<section class="feature">
+  <p class="eyebrow">10 / Your data</p>
   <h2>On your computer. <span class="dim">Nowhere else.</span></h2>
   <p class="body">No account, no cloud, no agents on the switches. Everything lives in one folder you choose, and moving to another computer is one passphrase-protected file.</p>
   <div class="facts">
@@ -241,7 +274,7 @@
         <b>From source</b>
       </div>
       <dl>
-        <dt>Language</dt><dd>Go 1.23+</dd>
+        <dt>Language</dt><dd>Go 1.26+</dd>
         <dt>UI</dt><dd>Wails v2, plain HTML/JS</dd>
         <dt>Code</dt><dd>github.com/jaba0x/SwitchDesk</dd>
         <dt>Tests</dt><dd><code>go test ./internal/...</code></dd>
@@ -259,7 +292,7 @@
   <h2>Frequently asked <span class="dim">questions</span></h2>
   <details>
     <summary>Does it change anything on my switches?</summary>
-    <p>Reading is read-only. It only changes config when you send a VLAN change you reviewed, run a firmware update, or set the boot bank. A firmware upload on AOS-S turns on <code>ip ssh filetransfer</code> for the upload and puts the previous settings back afterwards.</p>
+    <p>Reading is read-only. It only changes config when you send a change you reviewed (VLANs, port names, port access), run a firmware update, or set the boot bank. A firmware upload on AOS-S turns on <code>ip ssh filetransfer</code> for the upload and puts the previous settings back afterwards. Under Settings → Safety you can turn changes off altogether.</p>
   </details>
   <details>
     <summary>Do I need to install anything on the switches or a server?</summary>
@@ -280,6 +313,10 @@
   <details>
     <summary>It misreads my switch. What now?</summary>
     <p>Open the switch, copy what the Raw output tab shows and post it in <a href="https://github.com/jaba0x/SwitchDesk/discussions">GitHub Discussions</a> or as an issue. That output is exactly what's needed to fix the parser.</p>
+  </details>
+  <details>
+    <summary>How do I update SwitchDesk?</summary>
+    <p>From 1.0.27 on it updates itself: the new version downloads in the background, is checked against the release's SHA-256 checksums, and <b>Restart</b> in the bar at the bottom puts it in place. Your switches and settings stay. On macOS, keep SwitchDesk in Applications so it can replace itself.</p>
   </details>
   <details>
     <summary>Is this an HPE product?</summary>
@@ -319,6 +356,7 @@
         <a href="https://github.com/jaba0x">GitHub</a>
         <a href="https://x.com/jaba0x">X</a>
         <a href="https://www.linkedin.com/in/jaba0x">LinkedIn</a>
+        <a href="https://www.patreon.com/jaba0x">Support on Patreon</a>
       </div>
     </div>
   </div>

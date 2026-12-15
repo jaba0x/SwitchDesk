@@ -4,6 +4,8 @@ SwitchDesk reads the IPv4 access lists (ACLs) from the running config it already
 
 ## On one switch
 
+![ACLs tab of a switch](images/switch-acls.png){ .shot }
+
 The **ACLs** tab of a switch lists each access list with its rules in a table: rule number, permit or deny, protocol, source and destination with their ports, and options such as `established`. Next to the name it shows where the list is applied, for example **VLAN 10 routed in**. The last row of every list is the implicit deny that ends every ACL.
 
 **Find an address** narrows the rules to the ones whose source or destination includes it, so `172.16.10.25` shows every rule that could touch that host. Typing a word instead searches the rule text.
@@ -27,6 +29,8 @@ Rules SwitchDesk can't read completely, such as AOS-CX object groups, are marked
 **ACLs** in the sidebar lists every access list on every switch, where each one is applied, and the findings of all switches together. A list with the same name but different rules on different switches is flagged, with a version number per switch, so copies that drifted apart stand out.
 
 ### Can it get through?
+
+![A connection followed through the ACLs](images/acls.png){ .shot }
 
 Enter two addresses, a protocol and a port, and SwitchDesk follows the connection through the ACLs on the way, in both directions:
 

@@ -89,6 +89,7 @@
       ["switches.webp", "Switches", "Switch list with search and bulk actions"],
       ["switch-overview.webp", "Switch", "Switch page with problems, system facts and spanning tree"],
       ["map.webp", "Network map", "Network map laid out from the spanning-tree root"],
+      ["acls.webp", "ACLs", "A connection followed through the access lists"],
       ["vlan-review.webp", "VLANs", "Review screen with the exact commands before they're sent"],
       ["firmware-update.webp", "Firmware", "Firmware update to the spare bank, one switch at a time"],
     ];

@@ -26,9 +26,13 @@ It runs on macOS and Windows and keeps all data on your own computer.
 
 **VLANs without the CLI.** Click ports to make them untagged, tagged or off, see the exact commands before anything is sent, and compare VLANs across all switches in one matrix. See [VLANs](vlans.md).
 
-**A network map that draws itself.** Built from LLDP and CDP, laid out top-down from the spanning-tree root, with blocked and down links marked. See [Network map](network-map.md).
+**A network map that draws itself.** Built from LLDP and CDP, laid out top-down from the spanning-tree root, with blocked and down links marked. Arrange it as a tree or a circle, and save it as a PDF or PNG. See [Network map](network-map.md).
 
 **Firmware updates.** See which switches have something newer in your firmware library, update one or many with a click, or let SwitchDesk do it on its own in a maintenance window. See [Firmware updates](firmware.md).
+
+**Safe by choice.** Switch SwitchDesk to read-only, to one switch at a time, or keep it away from firmware, under Settings → Safety. See [Settings](settings.md#safety).
+
+**Updates itself.** New versions download in the background, are checked against the release's checksums, and one restart from the bar at the bottom finishes the update. See [Install](install.md#updating).
 
 **Yours to move.** Choose where the data lives, or move everything to another computer with one passphrase-protected file. See [Your data](data.md).
 

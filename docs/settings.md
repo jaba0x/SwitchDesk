@@ -43,6 +43,8 @@ Off, copy only, or install inside a maintenance window. See [Firmware updates](f
 
 ## Safety
 
+![Safety switches](images/safety.png){ .shot }
+
 Three switches for what SwitchDesk may change, handy on a computer that should only watch the network. Reading switches, the console, the map and every check keep working either way.
 
 | Switch | When it's off |

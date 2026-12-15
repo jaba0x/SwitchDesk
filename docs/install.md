@@ -24,20 +24,22 @@ Download the latest build from the [releases page](https://github.com/jaba0x/Swi
 
 ## Updating
 
-When a newer release is out, SwitchDesk shows a yellow bar at the top of the window:
+From 1.0.27 on, SwitchDesk updates itself. When a newer release is out, it downloads it in the background, checks it against the release's SHA-256 checksums, and says so in the bar at the bottom of the window:
 
-![Update bar](images/update-banner.png){ .shot }
+![Update ready in the bottom bar](images/update.png){ .shot }
 
-**Download update** opens the release page. Install the new version the same way as the first one; your switches, credentials and settings stay where they are. **Later** hides the bar until the next version comes out.
+**Restart** in that bar (or **Restart now** on the card in the corner) puts the new version in place and opens SwitchDesk again. Your switches, credentials and settings stay where they are, since they live in the data folder. After the restart, a card says which version you're on, with a link to what's new.
 
-SwitchDesk checks GitHub when it starts and every six hours after that. You can also check by hand under **Settings → Check for updates**.
+SwitchDesk checks GitHub when it starts and every six hours after that. Clicking **Up to date** in the bar, or **Settings → Check for updates**, checks right away. With **Download new versions in the background** turned off in Settings, the bar offers the download instead.
+
+The bar shows **Download** instead of **Restart** when SwitchDesk can't replace itself: on macOS when it runs straight from Downloads (move it to Applications), or when it sits in a folder it can't write to. Versions before 1.0.27 show a yellow bar at the top that links to the release page; install the new version the same way as the first one.
 
 !!! note
     The update check was added in version 0.4.0. If you're on an older version, install the latest one once by hand.
 
 ## Build it yourself
 
-You need Go 1.23 or newer. On a Mac you also need the Xcode command line tools (`xcode-select --install`).
+You need Go 1.26 or newer. On a Mac you also need the Xcode command line tools (`xcode-select --install`).
 
 ```sh
 git clone https://github.com/jaba0x/SwitchDesk.git
