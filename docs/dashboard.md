@@ -49,7 +49,8 @@ Hover an LED for the port number and name, speed and VLAN.
 | Failed login attempts | Three or more in the recent log: someone is trying passwords, or a script has a wrong one. |
 | Ports flapping | A port went down three or more times in the recent log. Usually a bad cable, transceiver or a device that keeps rebooting. |
 | Local user accounts changed | An account appeared in or disappeared from the running config since the last collection. Shown for a day. If nobody on your team did it, treat it as a break-in. |
-| Outdated SSH algorithms enabled | The SSH server still offers CBC or legacy ciphers, MD5 or SHA-1 MACs, or SHA-1 key exchange. |
+| Outdated SSH algorithms enabled | The SSH server still offers CBC or legacy ciphers, MD5 or SHA-1 MACs, or SHA-1 key exchange, while it also offers something stronger of the same kind, so the old ones can go. |
+| SSH uses the best algorithms this firmware has (note) | An outdated algorithm, such as hmac-sha1 on K.16.02, is the strongest of its kind the firmware offers. Turning it off would stop SSH, so leave it on until newer firmware is available. |
 | Stack ring is broken | The stack runs as a chain, so one more failed link splits it. |
 | Data collection failed | SSH worked but reading the switch didn't. |
 
