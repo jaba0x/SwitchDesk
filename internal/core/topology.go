@@ -50,9 +50,8 @@ type switchInfo struct {
 }
 
 func buildTopology(infos []switchInfo, layout map[string]store.Point, showEndpoints bool) Topology {
-	idx := map[string]string{}           // match key -> node id
-	extShort := map[string]string{}      // external node id -> its short name
-	extMACs := map[string][]string{}     // external node id -> the MACs it reported
+	idx := map[string]string{} // match key -> node id
+	ext := &extIndex{short: map[string]string{}, macs: map[string][]string{}, ips: map[string][]string{}, at: map[string]map[string]bool{}}
 	macs := map[string]map[string]bool{} // node id -> MACs that switch is known by
 	nodes := map[string]*Node{}
 	for _, in := range infos {
@@ -150,21 +149,34 @@ func buildTopology(infos []switchInfo, layout map[string]store.Point, showEndpoi
 		// (issue #49). It's one node when a MAC or its short name agrees, or
 		// its address does and the names don't disagree.
 		short, macs := extIdentity(nb)
-		for _, m := range macs {
-			if id, ok := idx["extmac:"+m]; ok {
-				return extSeen(idx, extShort, extMACs, id, short, macs, nb.MgmtIP), false
+		kind := classify(nb)
+		// a phone, PC or access point hangs off one port; its LLDP port ID is
+		// often its own MAC, which tells phones that share a hostname apart
+		endpoint := kind == "phone" || kind == "host" || kind == "ap"
+		if endpoint {
+			if m := aruba.NormMAC(nb.PortID); m != "" && !contains(macs, m) {
+				macs = append(macs, m)
 			}
 		}
-		// the same name with other MACs is another device: phones often
-		// share one hostname (issue #54)
+		here := reporter + "|" + nb.LocalPort
+		seen := func(id string) string { return ext.seen(idx, id, short, macs, nb.MgmtIP, here) }
+		for _, m := range macs {
+			if id, ok := idx["extmac:"+m]; ok {
+				return seen(id), false
+			}
+		}
+		// The same name is the same device only when nothing says otherwise:
+		// other MACs, another address, or (for an endpoint) another port.
+		// Phones often share one hostname (issue #54).
+		same := func(id string) bool { return ext.same(id, macs, nb.MgmtIP, here, endpoint) }
 		if short != "" {
-			if id, ok := idx["extname:"+short]; ok && !macsDiffer(extMACs[id], macs) {
-				return extSeen(idx, extShort, extMACs, id, short, macs, nb.MgmtIP), false
+			if id, ok := idx["extname:"+short]; ok && same(id) {
+				return seen(id), false
 			}
 		}
 		if nb.MgmtIP != "" {
-			if id, ok := idx["extip:"+nb.MgmtIP]; ok && (short == "" || extShort[id] == "" || extShort[id] == short) && !macsDiffer(extMACs[id], macs) {
-				return extSeen(idx, extShort, extMACs, id, short, macs, nb.MgmtIP), false
+			if id, ok := idx["extip:"+nb.MgmtIP]; ok && (short == "" || ext.short[id] == "" || ext.short[id] == short) && same(id) {
+				return seen(id), false
 			}
 		}
 		key := ""
@@ -178,7 +190,15 @@ func buildTopology(infos []switchInfo, layout map[string]store.Point, showEndpoi
 		default:
 			return "", false
 		}
-		return extSeen(idx, extShort, extMACs, key, short, macs, nb.MgmtIP), false
+		if ext.known(key) && !same(key) {
+			// another device under a name already taken
+			if nb.MgmtIP != "" {
+				key += "@" + nb.MgmtIP
+			} else {
+				key += "@" + here
+			}
+		}
+		return seen(key), false
 	}
 
 	edges := map[string]*Edge{}
@@ -341,29 +361,62 @@ func extIdentity(nb aruba.Neighbor) (string, []string) {
 	return name, macs
 }
 
-// extSeen records the ways an outside device can be found again, and returns its id.
-func extSeen(idx, short map[string]string, known map[string][]string, id, name string, macs []string, ip string) string {
+// extIndex remembers what each outside device reported, to recognise it
+// again and to tell apart different devices that share a name.
+type extIndex struct {
+	short map[string]string          // id -> short name
+	macs  map[string][]string        // id -> MACs
+	ips   map[string][]string        // id -> management addresses
+	at    map[string]map[string]bool // id -> "switch|port" it was seen on
+}
+
+func (x *extIndex) known(id string) bool { return len(x.at[id]) > 0 }
+
+// same reports whether a neighbor could be the device id: no MAC or address
+// disagrees, and an endpoint isn't on another port.
+func (x *extIndex) same(id string, macs []string, ip, here string, endpoint bool) bool {
+	if macsDiffer(x.macs[id], macs) {
+		return false
+	}
+	if ip != "" && len(x.ips[id]) > 0 && !contains(x.ips[id], ip) {
+		return false
+	}
+	if endpoint && len(x.at[id]) > 0 && !x.at[id][here] {
+		return false
+	}
+	return true
+}
+
+// seen records the ways an outside device can be found again, and returns its id.
+func (x *extIndex) seen(idx map[string]string, id, name string, macs []string, ip, here string) string {
 	for _, m := range macs {
 		if _, ok := idx["extmac:"+m]; !ok {
 			idx["extmac:"+m] = id
 		}
-		if !contains(known[id], m) {
-			known[id] = append(known[id], m)
+		if !contains(x.macs[id], m) {
+			x.macs[id] = append(x.macs[id], m)
 		}
 	}
 	if name != "" {
 		if _, ok := idx["extname:"+name]; !ok {
 			idx["extname:"+name] = id
 		}
-		if short[id] == "" {
-			short[id] = name
+		if x.short[id] == "" {
+			x.short[id] = name
 		}
 	}
 	if ip != "" {
 		if _, ok := idx["extip:"+ip]; !ok {
 			idx["extip:"+ip] = id
 		}
+		if !contains(x.ips[id], ip) {
+			x.ips[id] = append(x.ips[id], ip)
+		}
 	}
+	if x.at[id] == nil {
+		x.at[id] = map[string]bool{}
+	}
+	x.at[id][here] = true
 	return id
 }
 

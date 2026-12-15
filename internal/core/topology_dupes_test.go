@@ -84,3 +84,33 @@ func TestTopologyKeepsSameNamedPhonesApart(t *testing.T) {
 		t.Fatalf("nodes %+v edges %+v", topo.Nodes, topo.Edges)
 	}
 }
+
+// Issue #54 again: phones that report no MAC as their chassis ID (an
+// address instead, or nothing) and share a hostname are still apart, told
+// by their address, their port ID or the port they're on.
+func TestTopologyPhonesWithoutChassisMAC(t *testing.T) {
+	a := store.Switch{ID: "a", Host: "10.0.0.1"}
+	b := store.Switch{ID: "b", Host: "10.0.0.2"}
+	ph := func(port, chassis, portID, ip string) aruba.Neighbor {
+		return aruba.Neighbor{Protocol: "lldp", LocalPort: port, SysName: "IP-Phone", ChassisID: chassis, PortID: portID, MgmtIP: ip, Capabilities: "Bridge, Telephone"}
+	}
+	aSnap := &aruba.Snapshot{Family: aruba.FamilyAOSS, Facts: aruba.Facts{Hostname: "sw-a"}, Neighbors: []aruba.Neighbor{
+		ph("1", "172.16.30.21", "", "172.16.30.21"), // chassis ID is the address
+		ph("2", "172.16.30.22", "", "172.16.30.22"),
+		ph("3", "", "80:5e:c0:00:00:33", ""), // only the port ID is a MAC
+		ph("4", "", "", ""),                  // nothing but the port it's on
+		ph("5", "", "", ""),
+		{Protocol: "cdp", LocalPort: "1", SysName: "IP-Phone", MgmtIP: "172.16.30.21"}, // phone 1 again
+	}}
+	bSnap := &aruba.Snapshot{Family: aruba.FamilyAOSS, Facts: aruba.Facts{Hostname: "sw-b"}, Neighbors: []aruba.Neighbor{ph("7", "172.16.30.23", "", "172.16.30.23")}}
+	topo := buildTopology([]switchInfo{{sw: a, snap: aSnap}, {sw: b, snap: bSnap}}, nil, true)
+	phones := 0
+	for _, n := range topo.Nodes {
+		if n.Label == "IP-Phone" {
+			phones++
+		}
+	}
+	if phones != 6 || len(topo.Edges) != 6 {
+		t.Fatalf("phones %d, edges %d: %+v", phones, len(topo.Edges), topo.Edges)
+	}
+}
