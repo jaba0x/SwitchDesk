@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.31
+
+- **Network map:** phones that share a hostname stay apart even when they don't report their MAC as the LLDP chassis ID. SwitchDesk also tells them apart by their address, by a MAC in their LLDP port ID, or by the switch port they're on ([#54](https://github.com/jaba0x/SwitchDesk/issues/54), thanks [@glepping](https://github.com/glepping)).
+
 ## 1.0.30
 
 - **SSH algorithms:** SwitchDesk only suggests turning off an outdated algorithm when the switch offers something stronger of the same kind. When hmac-sha1 is the best MAC a firmware has, as on K.16.02, it says to keep it, since SSH stops working without it, and shows a note instead of a warning ([#59](https://github.com/jaba0x/SwitchDesk/issues/59), thanks [@mattgrimley](https://github.com/mattgrimley)).
