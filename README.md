@@ -171,7 +171,14 @@ Download the latest build from **[Releases](https://github.com/jaba0x/SwitchDesk
 
 ### macOS
 
-Get `SwitchDesk-…-macos-universal.zip` (runs on Apple Silicon and Intel), unzip it and drag **SwitchDesk** into Applications. The app isn't notarized by Apple, so the first time right-click it and choose **Open**, or run:
+With [Homebrew](https://brew.sh):
+
+```sh
+brew tap jaba0x/switchdesk https://github.com/jaba0x/SwitchDesk
+brew install --cask switchdesk
+```
+
+Homebrew clears the download flag, so SwitchDesk opens straight away. Or get `SwitchDesk-…-macos-universal.zip` (runs on Apple Silicon and Intel), unzip it and drag **SwitchDesk** into Applications. The app isn't notarized by Apple, so the first time right-click it and choose **Open**, or run:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/SwitchDesk.app

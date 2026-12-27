@@ -138,3 +138,50 @@ jobs:
           **Checking a download.** `SHA256SUMS.txt` lists the SHA-256 of each zip. Every file here is built by GitHub Actions from this repository's source and carries a signed build attestation; check it with `gh attestation verify <file> --repo jaba0x/SwitchDesk`. The Windows exe isn't code-signed yet, so some antivirus products flag it by heuristics; see [SECURITY.md](https://github.com/jaba0x/SwitchDesk/blob/main/SECURITY.md).
           EOF
           gh release create "$tag" dist/*.zip dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SwitchDesk ${tag#v}" --notes-file notes.md
+
+  # Keep the Homebrew cask (Casks/switchdesk.rb, tapped straight from this
+  # repository) and the winget package on the version just released.
+  packages:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Work out version
+        id: ver
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then v="${GITHUB_REF_NAME#v}"; else v="${{ inputs.version }}"; v="${v#v}"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Bump the Homebrew cask
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.ver.outputs.version }}
+        run: |
+          gh release download "v$V" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS.txt --dir /tmp
+          sha=$(awk '/macos-universal\.zip$/ {print $1}' /tmp/SHA256SUMS.txt)
+          test -n "$sha"
+          sed -i -E "s/^  version \".*\"/  version \"$V\"/; s/^  sha256 \".*\"/  sha256 \"$sha\"/" Casks/switchdesk.rb
+          if git diff --quiet; then echo "cask already on $V"; exit 0; fi
+          git config user.name "Jaba Macharashvili"
+          git config user.email "20457439+jaba0x@users.noreply.github.com"
+          git commit -am "Homebrew cask: SwitchDesk $V"
+          git pull --rebase
+          git push
+      # Opens the pull request to microsoft/winget-pkgs. Needs the secret
+      # WINGET_TOKEN (a classic token with public_repo) and a fork of
+      # microsoft/winget-pkgs under the same account; skipped until then.
+      - name: Check for the winget token
+        id: wg
+        env:
+          T: ${{ secrets.WINGET_TOKEN }}
+        run: echo "ok=$([ -n "$T" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - name: Submit to winget
+        if: steps.wg.outputs.ok == 'yes'
+        uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: jaba0x.SwitchDesk
+          version: ${{ steps.ver.outputs.version }}
+          release-tag: v${{ steps.ver.outputs.version }}
+          installers-regex: 'windows-x64\.zip$'
+          token: ${{ secrets.WINGET_TOKEN }}

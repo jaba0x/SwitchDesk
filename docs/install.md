@@ -4,6 +4,15 @@ Download the latest build from the [releases page](https://github.com/jaba0x/Swi
 
 === "macOS"
 
+    With [Homebrew](https://brew.sh), two commands install it and keep it a normal app in Applications:
+
+    ```sh
+    brew tap jaba0x/switchdesk https://github.com/jaba0x/SwitchDesk
+    brew install --cask switchdesk
+    ```
+
+    Homebrew clears the download flag, so SwitchDesk opens straight away. To install by hand instead:
+
     1. Download `SwitchDesk-…-macos-universal.zip`. It runs natively on both Apple Silicon and Intel Macs.
     2. Unzip it and drag **SwitchDesk** into **Applications**.
     3. The app isn't notarized by Apple, so the first time you open it, right-click it and choose **Open**, then **Open** again in the dialog.
