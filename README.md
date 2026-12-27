@@ -11,7 +11,7 @@
   <a href="https://github.com/jaba0x/SwitchDesk/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/jaba0x/SwitchDesk/total?style=flat-square&color=1b212b"></a>
   <img alt="macOS" src="https://img.shields.io/badge/macOS-universal-1b212b?style=flat-square&logo=apple&logoColor=white">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1b212b?style=flat-square&logo=windows&logoColor=white">
-  <img alt="Go" src="https://img.shields.io/badge/Go-1.23+-1b212b?style=flat-square&logo=go&logoColor=white">
+  <img alt="Go" src="https://img.shields.io/badge/Go-1.26+-1b212b?style=flat-square&logo=go&logoColor=white">
   <img alt="Wails" src="https://img.shields.io/badge/Wails-v2-1b212b?style=flat-square">
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-1b212b?style=flat-square"></a>
   <a href="https://github.com/jaba0x/SwitchDesk/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/jaba0x/SwitchDesk?style=flat-square&color=e3b341&logo=github"></a>
@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/readme/dashboard.png" alt="SwitchDesk dashboard" width="900">
+  <img src="docs/readme/tour.gif" alt="SwitchDesk: dashboard, a switch's ports, a VLAN change with the commands shown first, the network map and ACLs" width="900">
 </p>
 
 <table>
