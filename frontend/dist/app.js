@@ -42,6 +42,7 @@ const ICON = {
   check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   heart: '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
   chat: '<svg viewBox="0 0 24 24"><path d="M5 5h14v10H10l-4 4v-4H5z"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z"/></svg>',
   lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   pin: '<svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></svg>',
   edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>',
@@ -3287,6 +3288,7 @@ function openURL(u) { call("OpenURL", u).catch(() => {}); }
 // The lane at the bottom: the app's version and footprint, how an update
 // stands, the network at a glance, and the way to support SwitchDesk.
 const PATREON = "https://www.patreon.com/jaba0x";
+const REPO = "https://github.com/jaba0x/SwitchDesk";
 const SB = { stats: null, upd: null };
 
 function renderStatusBar() {
@@ -3320,6 +3322,7 @@ function renderStatusBar() {
     ${sd?.collecting ? `<span class="sbi"><span class="sbspin"></span><span>Collecting from ${plural(sd.collecting, "switch").replace("switchs", "switches")}</span></span>` : ""}
     <span class="grow"></span>
     ${S.settings?.readOnly ? `<a class="sbi rochip" data-go="#/settings" title="Changes to switches are turned off in Settings, under Safety">${ICON.lock}<span>Read only</span></a>` : ""}
+    <button class="sbi" data-open-url="${REPO}" title="Star SwitchDesk on GitHub so other network admins can find it">${ICON.star}<span>Star</span></button>
     <button class="sbi sbdonate" data-open-url="${PATREON}" title="Support SwitchDesk on Patreon">${ICON.heart}<span>Donate</span></button>
     <button class="sbi" data-open-url="https://github.com/jaba0x/SwitchDesk/issues/new/choose" title="Report a problem or ask for a feature on GitHub">${ICON.chat}<span>Feedback</span></button>`;
 }
@@ -3386,6 +3389,22 @@ function sayUpdated() {
   }
 }
 
+// Once, after a week of use: ask for a star on GitHub. It never comes back,
+// whichever button closes it.
+const STAR_AFTER_DAYS = 7;
+function askForStar() {
+  try {
+    if (localStorage.getItem("sd-star-asked")) return;
+    const now = Date.now();
+    const first = Number(localStorage.getItem("sd-first-run")) || 0;
+    if (!first) { localStorage.setItem("sd-first-run", String(now)); return; }
+    if (now - first < STAR_AFTER_DAYS * 864e5) return;
+    if (!siteDash()?.total) return;
+    localStorage.setItem("sd-star-asked", String(now));
+  } catch { return; }
+  notice("Finding SwitchDesk useful?", "A star on GitHub helps other network admins find it. It takes one click and keeps the project going.", { label: "Star on GitHub", run: () => openURL(REPO) });
+}
+
 // ---------- boot ----------
 // showError puts an error on the page instead of leaving it blank, with the
 // details to copy into a GitHub issue.
@@ -3448,6 +3467,7 @@ async function start() {
   window.runtime?.EventsOn?.("update-state", updateState);
   call("LastUpdateCheck").then((u) => u && updateState(u)).catch(() => {});
   sayUpdated();
+  setTimeout(askForStar, 20000);
   pollStats();
   setInterval(pollStats, 5000);
   const notice = await call("StartupNotice").catch(() => "");

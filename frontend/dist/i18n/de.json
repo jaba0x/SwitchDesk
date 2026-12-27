@@ -1378,6 +1378,11 @@
     "port {0} takes connections but says nothing": "Port {0} nimmt Verbindungen an, antwortet aber nicht",
     "SSH uses the best algorithms this firmware has": "SSH nutzt die besten Algorithmen dieser Firmware",
     "The SSH server still relies on {0}, which is dated, but this firmware offers nothing stronger of that kind.": "Der SSH-Server nutzt noch {0}. Das ist veraltet, aber diese Firmware bietet nichts Stärkeres dieser Art.",
-    "The SSH server still relies on {0}, which is dated, but this firmware offers nothing stronger of that kind. Leave it on, or SSH stops working; newer firmware, where available, brings stronger ones.": "Der SSH-Server nutzt noch {0}. Das ist veraltet, aber diese Firmware bietet nichts Stärkeres dieser Art. Lassen Sie es eingeschaltet, sonst funktioniert SSH nicht mehr; neuere Firmware bringt, wo verfügbar, stärkere mit."
+    "The SSH server still relies on {0}, which is dated, but this firmware offers nothing stronger of that kind. Leave it on, or SSH stops working; newer firmware, where available, brings stronger ones.": "Der SSH-Server nutzt noch {0}. Das ist veraltet, aber diese Firmware bietet nichts Stärkeres dieser Art. Lassen Sie es eingeschaltet, sonst funktioniert SSH nicht mehr; neuere Firmware bringt, wo verfügbar, stärkere mit.",
+    "Star": "Stern",
+    "Star SwitchDesk on GitHub so other network admins can find it": "Geben Sie SwitchDesk auf GitHub einen Stern, damit andere Netzwerkadministratoren es finden",
+    "Finding SwitchDesk useful?": "Ist SwitchDesk für Sie nützlich?",
+    "A star on GitHub helps other network admins find it. It takes one click and keeps the project going.": "Ein Stern auf GitHub hilft anderen Netzwerkadministratoren, SwitchDesk zu finden. Es ist nur ein Klick und hält das Projekt am Leben.",
+    "Star on GitHub": "Auf GitHub einen Stern geben"
   }
 }
