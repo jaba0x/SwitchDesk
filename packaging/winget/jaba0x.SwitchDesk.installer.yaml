@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 PackageIdentifier: jaba0x.SwitchDesk
 PackageVersion: 1.0.31
 InstallerType: zip
@@ -15,4 +15,4 @@ Installers:
   InstallerUrl: https://github.com/jaba0x/SwitchDesk/releases/download/v1.0.31/SwitchDesk-1.0.31-windows-x64.zip
   InstallerSha256: E0AA454A8AF90AED114D7E779F8341E22C8482BCC2F517139349FA4EB6FB27FA
 ManifestType: installer
-ManifestVersion: 1.9.0
+ManifestVersion: 1.28.0
