@@ -1,6 +1,6 @@
 cask "switchdesk" do
-  version "1.0.31"
-  sha256 "23437194ea33d018ff16c2660208b14eb5feb63f141d11c17abae6ccd7733c57"
+  version "1.0.32"
+  sha256 "34f7fe2e7b56a6fa23c171407848302426b12b83c618699a0eece5ac1d51233b"
 
   url "https://github.com/jaba0x/SwitchDesk/releases/download/v#{version}/SwitchDesk-#{version}-macos-universal.zip"
   name "SwitchDesk"
