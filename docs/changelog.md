@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.32
+
+- **Star** in the bar at the bottom opens SwitchDesk on GitHub. After a week of use, a card asks once whether you'd give it a star; it never comes back, whichever button closes it.
+- **Homebrew:** `brew tap jaba0x/switchdesk https://github.com/jaba0x/SwitchDesk` and then `brew install --cask switchdesk`. The cask follows each release.
+
 ## 1.0.31
 
 - **Network map:** phones that share a hostname stay apart even when they don't report their MAC as the LLDP chassis ID. SwitchDesk also tells them apart by their address, by a MAC in their LLDP port ID, or by the switch port they're on ([#54](https://github.com/jaba0x/SwitchDesk/issues/54), thanks [@glepping](https://github.com/glepping)).
